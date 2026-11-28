@@ -22,8 +22,7 @@
 import api from "@/lib/axios";
 import { config } from "@/config";
 import { staysMock } from "./mock/store";
-import { isoDaysBetween, shiftISODays, weekdayOf } from "./utils/dates";
-import { applyCopyAdjustment, copyDatePairs, type CopyRateAdjustment } from "./utils/copyRates";
+import type { CopyRateAdjustment } from "./utils/copyRates";
 import type {
   AnalyticsSummary,
   Availability,
@@ -251,47 +250,59 @@ export async function clearAvailabilityCell(
   return res.data?.data;
 }
 
-async function writeAvailabilityCells(
-  propertyId: string,
-  cells: Array<{ roomId: string; date: string; values: AvailabilityOverride }>,
-): Promise<number> {
-  let written = 0;
-  for (let index = 0; index < cells.length; index += 8) {
-    const chunk = cells.slice(index, index + 8);
-    await Promise.all(
-      chunk.map(({ roomId, date, values }) =>
-        api.put(
-          `${BASE}/properties/${propertyId}/availability`,
-          { roomId, date, ...values },
-          requestConfig,
-        ),
-      ),
-    );
-    written += chunk.length;
-  }
-  return written;
+/** One room-level or rate-plan-level availability target. */
+export type AvailabilityTarget = { roomId: string; ratePlanId?: string | null };
+
+function roomIdsForTargets(targets: AvailabilityTarget[]) {
+  return [...new Set(targets.map((target) => target.roomId))];
 }
 
-/** Applies the same availability values to every selected room/date. */
+/** Applies the same availability values to every selected room/plan/date. */
 export async function setAvailabilityRange(
   propertyId: string,
   {
+    targets,
     roomIds,
     from,
     to,
     weekdays,
     values,
-  }: { roomIds: string[]; from: string; to: string; weekdays?: number[]; values: AvailabilityOverride },
+  }: {
+    targets?: AvailabilityTarget[];
+    roomIds?: string[];
+    from: string;
+    to: string;
+    weekdays?: number[];
+    values: AvailabilityOverride;
+  },
 ): Promise<{ cells: number }> {
-  if (staysUsesMockData) return staysMock.setAvailabilityRange(propertyId, { roomIds, from, to, weekdays, values });
+  const resolvedTargets = targets?.length
+    ? targets
+    : (roomIds ?? []).map((roomId) => ({ roomId }));
 
-  const days = isoDaysBetween(from, to).filter(
-    (date) => !weekdays || weekdays.includes(weekdayOf(date)),
+  if (staysUsesMockData) {
+    return staysMock.setAvailabilityRange(propertyId, {
+      roomIds: roomIdsForTargets(resolvedTargets),
+      from,
+      to,
+      weekdays,
+      values,
+    });
+  }
+  if (!resolvedTargets.length) return { cells: 0 };
+
+  const res = await api.post(
+    `${BASE}/properties/${propertyId}/availability/bulk`,
+    {
+      action: values.closed ? "close" : "open",
+      targets: resolvedTargets,
+      from,
+      to,
+      weekdays,
+    },
+    requestConfig,
   );
-  const cells = roomIds.flatMap((roomId) =>
-    days.map((date) => ({ roomId, date, values })),
-  );
-  return { cells: await writeAvailabilityCells(propertyId, cells) };
+  return { cells: Number(res.data?.data?.affected) || 0 };
 }
 
 export type CopyAvailabilityFields = {
@@ -308,6 +319,7 @@ export type CopyAvailabilityFields = {
 export async function copyAvailabilityRange(
   propertyId: string,
   {
+    targets,
     roomIds,
     from,
     to,
@@ -318,7 +330,8 @@ export async function copyAvailabilityRange(
     adjustment = null,
     overwrite = true,
   }: {
-    roomIds: string[];
+    targets?: AvailabilityTarget[];
+    roomIds?: string[];
     from: string;
     to: string;
     targetFrom: string;
@@ -328,10 +341,14 @@ export async function copyAvailabilityRange(
     adjustment?: CopyRateAdjustment | null;
     overwrite?: boolean;
   },
-): Promise<{ cells: number }> {
+): Promise<{ cells: number; skipped?: number }> {
+  const resolvedTargets = targets?.length
+    ? targets
+    : (roomIds ?? []).map((roomId) => ({ roomId }));
+
   if (staysUsesMockData) {
     return staysMock.copyAvailabilityRange(propertyId, {
-      roomIds,
+      roomIds: roomIdsForTargets(resolvedTargets),
       from,
       to,
       targetFrom,
@@ -342,49 +359,38 @@ export async function copyAvailabilityRange(
       overwrite,
     });
   }
+  if (!resolvedTargets.length || !targetFrom) return { cells: 0 };
 
-  const sourceDays = isoDaysBetween(from, to);
-  if (!sourceDays.length || !targetFrom) return { cells: 0 };
-  const targetRangeTo = targetTo || shiftISODays(targetFrom, sourceDays.length - 1);
-  const [{ overrides }, property, targetAvailability] = await Promise.all([
-    getAvailability(propertyId, { from, to }),
-    getProperty(propertyId),
-    overwrite ? Promise.resolve(null) : getAvailability(propertyId, { from: targetFrom, to: targetRangeTo }),
-  ]);
+  const fieldList = [
+    fields.price !== false ? "price" : null,
+    fields.count !== false ? "count" : null,
+    fields.minStay ? "minStay" : null,
+    fields.maxStay ? "maxStay" : null,
+    fields.closed ? "closed" : null,
+    fields.closedArrival ? "closedArrival" : null,
+    fields.closedDeparture ? "closedDeparture" : null,
+  ].filter((field): field is string => Boolean(field));
 
-  const selected = {
-    price: fields.price !== false,
-    count: fields.count !== false,
-    minStay: Boolean(fields.minStay),
-    maxStay: Boolean(fields.maxStay),
-    closed: Boolean(fields.closed),
-    closedArrival: Boolean(fields.closedArrival),
-    closedDeparture: Boolean(fields.closedDeparture),
+  const res = await api.post(
+    `${BASE}/properties/${propertyId}/availability/copy`,
+    {
+      targets: resolvedTargets,
+      sourceFrom: from,
+      sourceTo: to,
+      targetStart: targetFrom,
+      targetTo: targetTo || undefined,
+      weekdays,
+      fields: fieldList.length ? fieldList : ["price"],
+      adjustment,
+      overwrite,
+    },
+    requestConfig,
+  );
+  const data = res.data?.data || {};
+  return {
+    cells: Number(data.copied) || 0,
+    skipped: Number(data.skipped) || 0,
   };
-  const rooms = property.rooms.filter((room) => roomIds.includes(room.id));
-  const targetOverrides = targetAvailability?.overrides ?? {};
-  const pairs = copyDatePairs({ from, to, targetFrom, targetTo: targetRangeTo, weekdays });
-  const cells: Array<{ roomId: string; date: string; values: AvailabilityOverride }> = [];
-
-  for (const room of rooms) {
-    for (const { source: sourceDate, target: date } of pairs) {
-      if (!overwrite && targetOverrides[`${room.id}|${date}`]) continue;
-      const source = overrides[`${room.id}|${sourceDate}`] || {};
-      const values: AvailabilityOverride = {};
-      if (selected.price) {
-        values.price = applyCopyAdjustment(source.price ?? room.price, adjustment);
-      }
-      if (selected.count) values.count = source.count ?? room.count;
-      if (selected.minStay) values.minStay = source.minStay ?? 1;
-      if (selected.maxStay) values.maxStay = source.maxStay ?? 30;
-      if (selected.closed) values.closed = Boolean(source.closed);
-      if (selected.closedArrival) values.closedArrival = Boolean(source.closedArrival);
-      if (selected.closedDeparture) values.closedDeparture = Boolean(source.closedDeparture);
-      cells.push({ roomId: room.id, date, values });
-    }
-  }
-
-  return { cells: await writeAvailabilityCells(propertyId, cells) };
 }
 
 /* ── Bookings ────────────────────────────────────────────────────────────── */
@@ -404,20 +410,79 @@ export async function updateBookingStatus(id: string, status: BookingStatus): Pr
 export type CreateStayBookingPayload = {
   propertyId: string;
   roomId: string;
+  ratePlanId?: string;
   guestName: string;
   guestEmail?: string;
   guestPhone?: string;
   checkIn: string;
   checkOut: string;
   guests: number;
+  adults?: number;
+  children?: number;
+  childAges?: number[];
+  valueAddIds?: string[];
   specialRequests?: string;
   amount?: number;
+};
+
+export type StayBookingQuotePayload = {
+  propertyId: string;
+  roomId: string;
+  ratePlanId?: string;
+  checkIn: string;
+  checkOut: string;
+  guests?: number;
+  adults?: number;
+  children?: number;
+  childAges?: number[];
+  valueAddIds?: string[];
+};
+
+export type StayBookingQuote = {
+  propertyId: string;
+  roomId: string;
+  roomName: string | null;
+  ratePlanId: string | null;
+  ratePlanName: string | null;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  travellers: { adults: number; childAges: Array<number | null>; totalGuests: number };
+  valueAddIds: string[];
+  total: number;
+  currency: string;
+  breakdown: {
+    base: number;
+    dynamic: number;
+    occupancy: number;
+    children: number;
+    valueAdds: number;
+    total: number;
+  };
+  nightly: Array<{
+    date: string;
+    base: number;
+    dynamic: number;
+    occupancy: number;
+    children: number;
+    valueAdds: number;
+    total: number;
+  }>;
+  effectiveMinStay: number | null;
+  effectiveMaxStay: number | null;
 };
 
 export async function createStayBooking(payload: CreateStayBookingPayload): Promise<Booking> {
   if (staysUsesMockData) return withUsd(await staysMock.createBooking(payload));
   const res = await api.post(`${BASE}/bookings`, payload, requestConfig);
   return withUsd(res.data?.data?.booking);
+}
+
+/** Preview the exact total a reservation will charge without creating it. */
+export async function quoteStayBooking(payload: StayBookingQuotePayload): Promise<StayBookingQuote> {
+  if (staysUsesMockData) return staysMock.quoteStayBooking(payload);
+  const res = await api.post(`${BASE}/bookings/quote`, payload, requestConfig);
+  return res.data?.data?.quote;
 }
 
 /* ── Offers ──────────────────────────────────────────────────────────────── */

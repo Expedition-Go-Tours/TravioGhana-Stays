@@ -203,11 +203,15 @@ export type AvailabilityOverride = {
   maxStay?: number;
   closedArrival?: boolean;
   closedDeparture?: boolean;
+  /** Set only when writing a plan-specific override. */
+  ratePlanId?: string | null;
 };
 
 export type Availability = {
   /** Keyed `${roomId}|${YYYY-MM-DD}`. */
   overrides: Record<string, AvailabilityOverride>;
+  /** Keyed `${roomId}|${ratePlanId}|${YYYY-MM-DD}`. */
+  planOverrides?: Record<string, AvailabilityOverride>;
   currency: CurrencyCode;
 };
 
@@ -324,6 +328,12 @@ export type BookingListItem = Booking & { propertyName: string };
 
 export type OfferType = "LIMITED_TIME" | "EARLY_BIRD" | "LAST_MINUTE" | (string & {});
 export type OfferStatus = "active" | "scheduled" | "expired" | "paused" | (string & {});
+export type StayPromotionKind =
+  | "PROPERTY_DEAL"
+  | "BASIC_DEAL"
+  | "EARLY_BOOKER"
+  | "LAST_MINUTE"
+  | "LATE_ESCAPE";
 
 export type OfferTarget = {
   propertyId: string;
@@ -354,6 +364,8 @@ export type Offer = {
   minSpendAmount: number | null;
   maxRedemptionsPerCustomer: number | null;
   stackable: boolean;
+  promotionKind?: StayPromotionKind | null;
+  promotionConfig?: Record<string, unknown>;
   targets: OfferTarget[];
 };
 

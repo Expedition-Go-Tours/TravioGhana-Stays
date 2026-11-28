@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
 import StaysPropertyDealPage from "../StaysPropertyDealPage";
+import { staysMock } from "../../mock/store";
+
+beforeEach(() => staysMock.reset());
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -91,5 +94,35 @@ describe("StaysPropertyDealPage", () => {
     expect(screen.getByRole("heading", { name: "Check and confirm" })).toBeTruthy();
     expect(screen.getByText("Winter Launch")).toBeTruthy();
     expect(screen.getByText("Akwaaba Coast Hotel")).toBeTruthy();
+  });
+});
+
+describe("property deal persistence", () => {
+  it("saves the deal as a capped property promotion", async () => {
+    const user = userEvent.setup();
+    const save = vi.spyOn(staysMock, "saveOffer");
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Select properties" }));
+    await user.type(screen.getByLabelText("Search for properties"), "Akwaaba");
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Akwaaba Coast Hotel" })).toBeTruthy());
+    await user.click(screen.getByRole("checkbox", { name: "Akwaaba Coast Hotel" }));
+    await user.click(screen.getByRole("button", { name: "Check and confirm" }));
+    await user.click(screen.getByRole("button", { name: "Create deal" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const payload = save.mock.calls.at(-1)?.[0];
+    expect(payload).toMatchObject({
+      promotionKind: "PROPERTY_DEAL",
+      offerType: "LIMITED_TIME",
+      capacityType: "CAPPED",
+      maxSpots: 3,
+      targets: [expect.objectContaining({ propertyId: "p1" })],
+      promotionConfig: expect.objectContaining({
+        windowDays: 90,
+        maxBookings: 3,
+        stayRule: "rate-plan",
+      }),
+    });
   });
 });

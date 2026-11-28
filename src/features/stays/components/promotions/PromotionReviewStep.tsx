@@ -22,6 +22,7 @@ export default function PromotionReviewStep({
   onEditProperties,
   onBack,
   onCreate,
+  creating = false,
   createLabel = "Create promotion",
   title = "Check and confirm",
 }: {
@@ -30,6 +31,7 @@ export default function PromotionReviewStep({
   onEditProperties: () => void;
   onBack: () => void;
   onCreate: () => void;
+  creating?: boolean;
   createLabel?: string;
   title?: string;
 }) {
@@ -133,10 +135,10 @@ export default function PromotionReviewStep({
             type="button"
             variant="primary"
             onClick={onCreate}
-            disabled={selected.length === 0}
+            disabled={selected.length === 0 || creating}
             className="w-full disabled:bg-surface-strong disabled:text-muted disabled:opacity-100 disabled:shadow-none sm:w-auto"
           >
-            {createLabel}
+            {creating ? "Creating…" : createLabel}
           </Button>
         </div>
       </div>

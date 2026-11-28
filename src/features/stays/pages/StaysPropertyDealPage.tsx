@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button, Dialog, DialogContent, DialogFooter, Field, Input } from "@/components/ui";
 import StaysCard from "../components/StaysCard";
 import PromotionStepper from "../components/promotions/PromotionStepper";
 import SelectPropertiesStep from "../components/promotions/SelectPropertiesStep";
 import PromotionReviewStep from "../components/promotions/PromotionReviewStep";
+import { saveOffer } from "../api";
+import { shiftISODays, todayISO } from "../utils/dates";
+import type { Offer } from "@/types/stays";
 
 type Scope = "all" | "specific";
 type StayRule = "rate-plan" | "minimum";
@@ -256,11 +259,69 @@ function DealSettingDialog({
  * Check and confirm.
  */
 export default function StaysPropertyDealPage() {
+  const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [settings, setSettings] = useState<DealSettings>(DEFAULT_SETTINGS);
   const [editing, setEditing] = useState<SettingKey | null>(null);
   const [selectedProperties, setSelectedProperties] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
   const rows = settingRows(settings);
+
+  const create = async () => {
+    if (!selectedProperties.length || saving) return;
+    const bookings = Math.max(1, Number(settings.bookings) || 1);
+    const windowDays = Math.max(1, Number(settings.windowDays) || 1);
+    const discountPercentage = Math.min(99, Math.max(1, Number(settings.discount) || 1));
+    const minimumNights = Math.max(1, Number(settings.minimumNights) || 1);
+    const startDate = todayISO();
+    const payload: Partial<Offer> = {
+      name: settings.name.trim() || DEFAULT_SETTINGS.name,
+      offerType: "LIMITED_TIME",
+      discountType: "PERCENTAGE",
+      discountPercentage,
+      fixedDiscountValue: null,
+      startDate,
+      endDate: shiftISODays(startDate, windowDays - 1),
+      isActive: true,
+      capacityType: "CAPPED",
+      maxSpots: bookings,
+      timeSlotMode: "ALL_DAYS",
+      specificWeekdays: [],
+      earlyBirdAdvanceDays: null,
+      lastMinuteWindowHours: null,
+      promoCode: "",
+      minQuantity: null,
+      minSpendAmount: null,
+      maxRedemptionsPerCustomer: null,
+      stackable: false,
+      promotionKind: "PROPERTY_DEAL",
+      promotionConfig: {
+        windowDays,
+        maxBookings: bookings,
+        ratePlanScope: settings.ratePlanScope,
+        roomScope: settings.roomScope,
+        stayRule: settings.stayRule,
+        minimumNights,
+      },
+      targets: selectedProperties.map((propertyId) => ({
+        propertyId,
+        propertyName: "",
+        roomId: null,
+        roomLabel: null,
+      })),
+    };
+
+    setSaving(true);
+    try {
+      await saveOffer(payload);
+      toast.success("Property deal created");
+      navigate("/stays/special-offers");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the property deal");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (step === 3) {
     return (
@@ -282,7 +343,8 @@ export default function StaysPropertyDealPage() {
             selectedPropertyIds={selectedProperties}
             onEditProperties={() => setStep(2)}
             onBack={() => setStep(2)}
-            onCreate={() => toast.info("Deal creation will be available when the backend endpoint is connected")}
+            onCreate={create}
+            creating={saving}
             createLabel="Create deal"
           />
         </div>

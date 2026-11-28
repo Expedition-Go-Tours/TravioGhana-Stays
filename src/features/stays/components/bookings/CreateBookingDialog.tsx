@@ -5,7 +5,7 @@ import { StaysSelect } from "../StaysForm";
 import DatePicker from "@/components/forms/DatePicker";
 import { getErrorMessage } from "@/lib/errorHandler";
 import type { Booking } from "@/types/stays";
-import { createStayBooking, listProperties, STAYS_KEYS } from "../../api";
+import { createStayBooking, listProperties, quoteStayBooking, STAYS_KEYS } from "../../api";
 import { nightsBetween, nightsLabel } from "../../utils/stayDates";
 import {
   EMPTY_BOOKING_FORM,
@@ -24,6 +24,7 @@ type Props = {
 /** Record a walk-in or phone reservation against one of the supplier's rooms. */
 export function CreateBookingDialog({ open, onOpenChange, onCreated }: Props) {
   const [form, setForm] = useState<CreateBookingForm>(EMPTY_BOOKING_FORM);
+  const [valueAddIds, setValueAddIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<CreateBookingErrors>({});
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -40,7 +41,53 @@ export function CreateBookingDialog({ open, onOpenChange, onCreated }: Props) {
   const property = properties.find((item) => item.id === form.propertyId);
   const room = property?.rooms.find((item) => item.id === form.roomId);
   const nights = form.checkIn && form.checkOut > form.checkIn ? nightsBetween(form.checkIn, form.checkOut) : null;
-  const estimate = room && nights ? Number(room.price || 0) * nights : null;
+  const childAges = form.childAges
+    .split(/[,\s]+/)
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map(Number)
+    .filter((value) => Number.isInteger(value) && value >= 0 && value <= 17);
+  const valueAdds = (property?.valueAdds ?? []).filter((add) => add.active !== false);
+
+  const quoteQuery = useQuery({
+    queryKey: [
+      "stays",
+      "booking-quote",
+      form.propertyId,
+      form.roomId,
+      form.checkIn,
+      form.checkOut,
+      form.guests,
+      form.children,
+      form.childAges,
+      valueAddIds.join(","),
+    ],
+    queryFn: () =>
+      quoteStayBooking({
+        propertyId: form.propertyId,
+        roomId: form.roomId,
+        checkIn: form.checkIn,
+        checkOut: form.checkOut,
+        guests: Number(form.guests) || 1,
+        children: Number(form.children) || 0,
+        childAges,
+        valueAddIds,
+      }),
+    enabled: Boolean(
+      open
+      && property
+      && room
+      && form.checkIn
+      && form.checkOut
+      && form.checkOut > form.checkIn
+      && Number(form.guests) >= 1,
+    ),
+    staleTime: 15_000,
+    retry: false,
+  });
+  const estimate =
+    quoteQuery.data?.total
+    ?? (room && nights ? Number(room.price || 0) * nights : null);
 
   const update = (patch: Partial<CreateBookingForm>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -54,6 +101,7 @@ export function CreateBookingDialog({ open, onOpenChange, onCreated }: Props) {
 
   const reset = () => {
     setForm(EMPTY_BOOKING_FORM);
+    setValueAddIds([]);
     setErrors({});
     setSubmitError("");
   };
@@ -86,6 +134,9 @@ export function CreateBookingDialog({ open, onOpenChange, onCreated }: Props) {
         checkIn: form.checkIn,
         checkOut: form.checkOut,
         guests: Number(form.guests),
+        children: Number(form.children) || 0,
+        childAges,
+        valueAddIds,
         specialRequests: form.specialRequests.trim() || undefined,
       });
       reset();
@@ -194,6 +245,54 @@ export function CreateBookingDialog({ open, onOpenChange, onCreated }: Props) {
               onChange={(event) => update({ guests: event.target.value })}
             />
           </Field>
+
+          <Field label="Children" error={errors.children} hint="Ages determine the child-rate group.">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              value={form.children}
+              onChange={(event) => update({ children: event.target.value })}
+            />
+          </Field>
+
+          {Number(form.children) > 0 && (
+            <Field label="Child ages" error={errors.childAges} wide>
+              <Input
+                value={form.childAges}
+                placeholder="Comma-separated, e.g. 4, 8"
+                onChange={(event) => update({ childAges: event.target.value })}
+              />
+            </Field>
+          )}
+
+          {valueAdds.length > 0 && (
+            <Field label="Value adds" wide>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {valueAdds.map((add) => (
+                  <label
+                    key={add.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-control border border-hairline px-3 py-2 text-sm text-body hover:border-brand"
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-brand"
+                      checked={valueAddIds.includes(add.id)}
+                      onChange={() =>
+                        setValueAddIds((current) =>
+                          current.includes(add.id)
+                            ? current.filter((id) => id !== add.id)
+                            : [...current, add.id],
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1 truncate">{add.name}</span>
+                    <Money amount={add.price} currency={property?.currency} className="text-xs font-semibold text-ink" />
+                  </label>
+                ))}
+              </div>
+            </Field>
+          )}
 
           <div className="flex flex-col justify-end">
             {estimate !== null && (

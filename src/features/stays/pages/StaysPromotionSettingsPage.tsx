@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { toast } from "sonner";
@@ -21,6 +21,8 @@ import { fromISODate, shiftISOMonths, toISODate, todayISO } from "../utils/dates
 import { Info } from "@/features/stays/icons";
 import type { PromotionDealConfig, PromotionDealKind } from "../config/promotionDeals";
 import { PROMOTION_DEALS } from "../config/promotionDeals";
+import { saveOffer } from "../api";
+import type { Offer } from "@/types/stays";
 
 const WEEKDAYS = [
   { value: 1, short: "Mo", label: "Monday" },
@@ -38,6 +40,30 @@ const LATE_MONTHS = [
   { value: "2026-12", label: "December 2026" },
   { value: "2027-01", label: "January 2027" },
 ];
+
+const WEEKDAY_NAMES = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+
+const PROMOTION_KIND_BY_DEAL: Record<PromotionDealKind, Offer["promotionKind"]> = {
+  "basic-deal": "BASIC_DEAL",
+  "early-booker": "EARLY_BOOKER",
+  "last-minute": "LAST_MINUTE",
+  "late-escape": "LATE_ESCAPE",
+};
+
+const OFFER_TYPE_BY_DEAL: Record<PromotionDealKind, Offer["offerType"]> = {
+  "basic-deal": "LIMITED_TIME",
+  "early-booker": "EARLY_BIRD",
+  "last-minute": "LAST_MINUTE",
+  "late-escape": "LIMITED_TIME",
+};
 
 function formatDateRange(from: string, to: string) {
   if (!from || !to) return "Select dates";
@@ -315,6 +341,8 @@ function LengthOfStayCard({
 
 export default function StaysPromotionSettingsPage({ kind }: { kind: PromotionDealKind }) {
   const config = PROMOTION_DEALS[kind];
+  const navigate = useNavigate();
+  const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const today = todayISO();
   const [audience, setAudience] = useState<"everyone" | "members">("everyone");
@@ -408,6 +436,84 @@ export default function StaysPromotionSettingsPage({ kind }: { kind: PromotionDe
     LATE_MONTHS.filter((month) => availableMonths.includes(month.value))
       .map((month) => month.label)
       .join(", ") || "None";
+
+  const create = async () => {
+    if (!selectedProperties.length || saving) return;
+    const selectedWeekdays =
+      weekdays.length === 7
+        ? []
+        : WEEKDAY_NAMES.filter((_, index) => weekdays.includes(index));
+    const discountPercentage = Math.min(99, Math.max(1, Number(discount) || 1));
+    const late = config.lateEscape;
+    const bookWindow =
+      config.bookWindow === "none"
+        ? { mode: "NONE" }
+        : config.bookWindow === "minimum-days"
+          ? { mode: "MIN_DAYS", days: Math.max(1, Number(bookDays) || 1) }
+          : bookMode === "hours"
+            ? { mode: "MAX_HOURS", hours: Math.max(1, Number(bookHours) || 1) }
+            : { mode: "MAX_DAYS", days: Math.max(1, Number(bookDays) || 1) };
+    const lengthOfStay =
+      lengthValue === "rate-plans"
+        ? { mode: "RATE_PLAN" }
+        : { mode: "MIN_NIGHTS", nights: Math.max(1, Number(minimumNights) || 1) };
+
+    const payload: Partial<Offer> = {
+      name: name.trim() || config.defaultName,
+      offerType: OFFER_TYPE_BY_DEAL[kind],
+      discountType: "PERCENTAGE",
+      discountPercentage,
+      fixedDiscountValue: null,
+      startDate: late ? late.stayFrom : startDate,
+      endDate: late ? late.stayTo : endDate,
+      isActive: true,
+      capacityType: "UNLIMITED",
+      maxSpots: null,
+      timeSlotMode: selectedWeekdays.length ? "SPECIFIC_WEEKDAYS" : "ALL_DAYS",
+      specificWeekdays: selectedWeekdays,
+      earlyBirdAdvanceDays:
+        kind === "early-booker" ? Math.max(1, Number(bookDays) || 1) : null,
+      lastMinuteWindowHours:
+        kind === "last-minute"
+          ? bookMode === "hours"
+            ? Math.max(1, Number(bookHours) || 1)
+            : Math.max(1, Number(bookDays) || 1) * 24
+          : null,
+      promoCode: "",
+      minQuantity: null,
+      minSpendAmount: null,
+      maxRedemptionsPerCustomer: null,
+      stackable: false,
+      promotionKind: PROMOTION_KIND_BY_DEAL[kind],
+      promotionConfig: {
+        audience: late ? "EVERYONE" : audience.toUpperCase(),
+        bookWindow,
+        lengthOfStay,
+        availableMonths: late ? availableMonths : [],
+        ratePlanScope: "ALL",
+        roomScope: "ALL",
+        stayRule: lengthValue === "rate-plans" ? "RATE_PLAN" : "MINIMUM",
+        minimumNights: Math.max(1, Number(minimumNights) || 1),
+      },
+      targets: selectedProperties.map((propertyId) => ({
+        propertyId,
+        propertyName: "",
+        roomId: null,
+        roomLabel: null,
+      })),
+    };
+
+    setSaving(true);
+    try {
+      await saveOffer(payload);
+      toast.success("Promotion created");
+      navigate("/stays/special-offers");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the promotion");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const reviewSections: PromotionReviewSection[] = config.lateEscape
     ? [
@@ -578,7 +684,8 @@ export default function StaysPromotionSettingsPage({ kind }: { kind: PromotionDe
             selectedPropertyIds={selectedProperties}
             onEditProperties={() => setStep(2)}
             onBack={() => setStep(2)}
-            onCreate={() => toast.info("Promotion creation will be available when the backend endpoint is connected")}
+            onCreate={create}
+            creating={saving}
           />
         </div>
       </div>

@@ -6,7 +6,7 @@ import DatePicker from "@/components/forms/DatePicker";
 import StaysCard from "../StaysCard";
 import AvailabilityPropertyBar from "./AvailabilityPropertyBar";
 import { usePropertyContext } from "../../hooks/usePropertyContext";
-import { setAvailabilityRange } from "../../api";
+import { setAvailabilityRange, type AvailabilityTarget } from "../../api";
 import { isoDaysBetween, shiftISODays, todayISO, weekdayOf } from "../../utils/dates";
 import { getErrorMessage } from "@/lib/errorHandler";
 import type { RoomType } from "@/types/stays";
@@ -72,14 +72,21 @@ export default function OpenCloseRoomsSection() {
   const roomPlans = (room: RoomType) => plans.filter((plan) => plan.roomId === room.id);
   const selectionFor = (room: RoomType): RoomSelection =>
     selections[room.id] ?? { mode: null, planIds: [] };
-  const roomSelected = (room: RoomType) => {
-    const selection = selectionFor(room);
-    if (selection.mode === "entire") return true;
-    if (selection.mode !== "plans") return false;
-    return roomPlans(room).some((plan) => selection.planIds.includes(plan.id));
-  };
-  const selectedRoomIds = rooms.filter(roomSelected).map((room) => room.id);
-  const cells = selectedRoomIds.length * days.length;
+
+  const targets = useMemo<AvailabilityTarget[]>(() => {
+    const out: AvailabilityTarget[] = [];
+    for (const room of rooms) {
+      const selection = selections[room.id] ?? { mode: null, planIds: [] };
+      if (selection.mode === "entire") out.push({ roomId: room.id });
+      if (selection.mode === "plans") {
+        for (const ratePlanId of selection.planIds) {
+          out.push({ roomId: room.id, ratePlanId });
+        }
+      }
+    }
+    return out;
+  }, [rooms, selections]);
+  const cells = targets.length * days.length;
 
   const updateSelection = (roomId: string, next: RoomSelection) =>
     setSelections((current) => ({ ...current, [roomId]: next }));
@@ -92,7 +99,7 @@ export default function OpenCloseRoomsSection() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!property) return;
-    if (!selectedRoomIds.length) {
+    if (!targets.length) {
       toast.error("Choose at least one room or rate plan");
       return;
     }
@@ -103,7 +110,7 @@ export default function OpenCloseRoomsSection() {
     setBusy(true);
     try {
       const result = await setAvailabilityRange(property.id, {
-        roomIds: selectedRoomIds,
+        targets,
         from,
         to,
         weekdays,

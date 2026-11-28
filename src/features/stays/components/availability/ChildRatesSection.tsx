@@ -75,6 +75,8 @@ function AgeRange({
   maxLimit,
   disabled,
   label,
+  lockMin = false,
+  lockMax = false,
   onChange,
 }: {
   min: number;
@@ -83,6 +85,8 @@ function AgeRange({
   maxLimit: number;
   disabled?: boolean;
   label: string;
+  lockMin?: boolean;
+  lockMax?: boolean;
   onChange: (min: number, max: number) => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -104,7 +108,9 @@ function AgeRange({
     else onChange(min, Math.min(maxLimit, Math.max(max + delta, min + 1)));
   };
 
-  const thumb = (which: "min" | "max", value: number) => (
+  const thumb = (which: "min" | "max", value: number) => {
+    const thumbDisabled = disabled || (which === "min" && lockMin) || (which === "max" && lockMax);
+    return (
     <button
       type="button"
       role="slider"
@@ -112,9 +118,9 @@ function AgeRange({
       aria-valuemin={minLimit}
       aria-valuemax={maxLimit}
       aria-valuenow={value}
-      disabled={disabled}
+      disabled={thumbDisabled}
       onPointerDown={(event) => {
-        if (disabled) return;
+        if (thumbDisabled) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         setDragging(which);
@@ -125,7 +131,7 @@ function AgeRange({
       onPointerUp={() => setDragging(null)}
       onPointerCancel={() => setDragging(null)}
       onKeyDown={(event) => {
-        if (disabled) return;
+        if (thumbDisabled) return;
         if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
           event.preventDefault();
           nudge(which, -1);
@@ -141,11 +147,12 @@ function AgeRange({
         }
       }}
       className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        disabled ? "cursor-not-allowed bg-slate-400" : "cursor-grab bg-brand active:cursor-grabbing"
+        thumbDisabled ? "cursor-not-allowed bg-slate-400" : "cursor-grab bg-brand active:cursor-grabbing"
       }`}
       style={{ left: `${percent(value)}%` }}
     />
-  );
+    );
+  };
 
   return (
     <div ref={trackRef} className="relative h-6 w-full">
@@ -166,6 +173,8 @@ function ChildGroupRateRow({
   group,
   minLimit,
   maxLimit,
+  lockMin,
+  lockMax,
   onChange,
   onDelete,
   canDelete,
@@ -173,6 +182,8 @@ function ChildGroupRateRow({
   group: ChildRateGroup;
   minLimit: number;
   maxLimit: number;
+  lockMin?: boolean;
+  lockMax?: boolean;
   onChange: (patch: Partial<ChildRateGroup>) => void;
   onDelete: () => void;
   canDelete: boolean;
@@ -191,8 +202,15 @@ function ChildGroupRateRow({
             max={group.maxAge}
             minLimit={minLimit}
             maxLimit={maxLimit}
+            lockMin={lockMin}
+            lockMax={lockMax}
             disabled={minLimit === maxLimit}
-            onChange={(min, max) => onChange({ minAge: min, maxAge: max })}
+            onChange={(min, max) => {
+              const patch: Partial<ChildRateGroup> = {};
+              if (min !== group.minAge) patch.minAge = min;
+              if (max !== group.maxAge) patch.maxAge = max;
+              if (Object.keys(patch).length) onChange(patch);
+            }}
           />
         </div>
         <div className="flex flex-wrap items-start gap-3">
@@ -278,17 +296,15 @@ export default function ChildRatesSection() {
       if (id === INFANTS_ID) return current;
       return current.map((group) => {
         if (group.id !== id) return group;
+        const minChanged = patch.minAge !== undefined && patch.minAge !== group.minAge;
+        const maxChanged = patch.maxAge !== undefined && patch.maxAge !== group.maxAge;
         let minAge = patch.minAge ?? group.minAge;
         let maxAge = patch.maxAge ?? group.maxAge;
 
-        if (patch.minAge !== undefined) {
-          minAge = Math.max(3, Math.min(minAge, 16));
-        }
-        if (patch.maxAge !== undefined) {
-          maxAge = Math.max(4, Math.min(maxAge, 17));
-        }
+        if (minChanged) minAge = Math.max(3, Math.min(minAge, maxAge - 1));
+        if (maxChanged) maxAge = Math.max(minAge + 1, Math.min(maxAge, 17));
         if (minAge >= maxAge) {
-          if (patch.minAge !== undefined) minAge = maxAge - 1;
+          if (minChanged) minAge = maxAge - 1;
           else maxAge = minAge + 1;
         }
 
@@ -493,12 +509,14 @@ export default function ChildRatesSection() {
               </div>
             </div>
 
-            {childGroups.map((group) => (
+            {childGroups.map((group, index) => (
               <ChildGroupRateRow
                 key={group.id}
                 group={group}
                 minLimit={3}
                 maxLimit={17}
+                lockMin={index === 0}
+                lockMax={index === childGroups.length - 1}
                 canDelete
                 onChange={(patch) => updateGroup(group.id, patch)}
                 onDelete={() => deleteGroup(group.id)}

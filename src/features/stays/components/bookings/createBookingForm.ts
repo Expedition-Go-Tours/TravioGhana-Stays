@@ -10,6 +10,8 @@ export type CreateBookingForm = {
   checkIn: string;
   checkOut: string;
   guests: string;
+  children: string;
+  childAges: string;
   specialRequests: string;
 };
 
@@ -24,6 +26,8 @@ export const EMPTY_BOOKING_FORM: CreateBookingForm = {
   checkIn: "",
   checkOut: "",
   guests: "1",
+  children: "0",
+  childAges: "",
   specialRequests: "",
 };
 
@@ -44,9 +48,22 @@ export function validateBookingForm(form: CreateBookingForm, properties: Propert
   else if (form.checkIn && form.checkOut <= form.checkIn) errors.checkOut = "Check-out must be after check-in.";
 
   const guests = Number(form.guests);
+  const children = Number(form.children);
   const capacity = room ? (Number(room.adults) || 0) + (Number(room.children) || 0) : 0;
   if (!Number.isInteger(guests) || guests < 1) errors.guests = "At least 1 guest.";
   else if (capacity > 0 && guests > capacity) errors.guests = `This room sleeps up to ${capacity}.`;
+  if (!Number.isInteger(children) || children < 0) errors.children = "Children cannot be negative.";
+  else if (Number.isInteger(guests) && children > guests) errors.children = "Children cannot exceed total guests.";
+  else if (children > 0) {
+    const ages = form.childAges
+      .split(/[,\s]+/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (ages.length !== children) errors.childAges = "Add an age for each child.";
+    else if (ages.some((value) => !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 17)) {
+      errors.childAges = "Child ages must be between 0 and 17.";
+    }
+  }
 
   return errors;
 }

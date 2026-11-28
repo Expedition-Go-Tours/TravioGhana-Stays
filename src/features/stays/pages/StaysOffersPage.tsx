@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui";
 import StaysCard from "../components/StaysCard";
 import { PROMOTIONS, type PromotionCard } from "../config/promotions";
 import { Trash2 } from "@/features/stays/icons";
+import { listOffers, STAYS_KEYS } from "../api";
 
 function PromotionCopy({ promotion }: { promotion: PromotionCard }) {
   return (
@@ -85,6 +87,12 @@ function PromotionRow({ promotion }: { promotion: PromotionCard }) {
  * promotion flow is added.
  */
 export default function StaysOffersPage() {
+  const { data: offers = [] } = useQuery({
+    queryKey: STAYS_KEYS.offers("All"),
+    queryFn: () => listOffers(),
+    staleTime: 30_000,
+  });
+
   return (
     <div>
       <h1 className="mb-4 text-[1.5rem] font-bold tracking-tight text-ink sm:text-3xl">Special Offers</h1>
@@ -93,6 +101,33 @@ export default function StaysOffersPage() {
           <PromotionRow key={promotion.key} promotion={promotion} />
         ))}
       </div>
+
+      {offers.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-bold tracking-tight text-ink">Your promotions</h2>
+          <p className="mt-1 text-sm text-muted">Promotions you have created for your properties.</p>
+          <div className="mt-4 space-y-3">
+            {offers.map((offer) => (
+              <StaysCard key={offer.id} className="rounded-md shadow-none">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="truncate text-base font-semibold text-ink">{offer.name}</h3>
+                    <p className="mt-0.5 text-sm text-muted">
+                      {offer.promotionKind ? offer.promotionKind.replaceAll("_", " ").toLowerCase() : offer.offerType}
+                      {" · "}
+                      {offer.discountPercentage}% off
+                      {offer.targets?.length ? ` · ${offer.targets.length} propert${offer.targets.length === 1 ? "y" : "ies"}` : ""}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-surface-strong px-2.5 py-1 text-xs font-semibold capitalize text-ink">
+                    {offer.status}
+                  </span>
+                </div>
+              </StaysCard>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

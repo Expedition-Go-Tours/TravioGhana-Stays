@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -142,5 +142,34 @@ describe("select properties step", () => {
     expect(
       screen.getByText("Members and newsletter subscribers only (Secret deal)"),
     ).toBeTruthy();
+  });
+});
+
+describe("promotion persistence", () => {
+  it("saves the built promotion payload after selecting a property", async () => {
+    const user = userEvent.setup();
+    const save = vi.spyOn(staysMock, "saveOffer");
+    renderPage("basic-deal");
+
+    await user.click(screen.getByRole("button", { name: "Select properties" }));
+    await user.type(screen.getByLabelText("Search for properties"), "Akwaaba");
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Akwaaba Coast Hotel" })).toBeTruthy());
+    await user.click(screen.getByRole("checkbox", { name: "Akwaaba Coast Hotel" }));
+    await user.click(screen.getByRole("button", { name: "Check and confirm" }));
+    await user.click(screen.getByRole("button", { name: "Create promotion" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const payload = save.mock.calls.at(-1)?.[0];
+    expect(payload).toMatchObject({
+      promotionKind: "BASIC_DEAL",
+      offerType: "LIMITED_TIME",
+      discountType: "PERCENTAGE",
+      discountPercentage: 10,
+      targets: [expect.objectContaining({ propertyId: "p1" })],
+      promotionConfig: expect.objectContaining({
+        audience: "EVERYONE",
+        bookWindow: { mode: "NONE" },
+      }),
+    });
   });
 });

@@ -917,6 +917,103 @@ export const staysMock = {
   },
 
   /** Supplier-created walk-in / phone reservation (mock parity with POST /bookings). */
+  async quoteStayBooking({
+    propertyId,
+    roomId,
+    ratePlanId,
+    checkIn,
+    checkOut,
+    guests = 1,
+    adults,
+    children = 0,
+    childAges = [],
+    valueAddIds = [],
+  } = {}) {
+    await delay();
+    const p = property(propertyId);
+    const room = (p.rooms || []).find((row) => row.id === roomId) || {};
+    const plan = ratePlanId
+      ? (p.ratePlans || []).find((row) => row.id === ratePlanId)
+      : (p.ratePlans || []).find((row) => row.roomId === roomId);
+    const from = checkIn || new Date().toISOString().slice(0, 10);
+    const to = checkOut || from;
+    const nights = Math.max(1, Math.round((new Date(to) - new Date(from)) / 86400000));
+    const baseNightly = Number(plan?.price ?? room.price ?? 0);
+    const adultCount = Number(adults) >= 1 ? Number(adults) : Math.max(1, Number(guests) - childAges.length);
+    const childCount = Number(children) || childAges.length;
+    const baseGuests = Math.max(1, Number(plan?.baseGuests) || 1);
+    const extraAdults = Math.max(0, adultCount - baseGuests);
+    const childSlots = Math.max(0, baseGuests - adultCount);
+    const extraChildren = Math.max(0, childCount - childSlots);
+    const occupancyPerNight =
+      extraAdults * (Number(plan?.extraAdult) || 0) +
+      extraChildren * (Number(plan?.extraChild) || 0);
+    const groups = Array.isArray(p.childRateGroups) ? p.childRateGroups : [];
+    const childPerNight = (Array.isArray(childAges) ? childAges : []).reduce((total, age) => {
+      const group = groups.find(
+        (entry) => Number(entry.minAge) <= Number(age) && Number(entry.maxAge) >= Number(age),
+      );
+      if (!group || group.rateType === "free") return total;
+      if (group.rateType === "percentage") return total + baseNightly * (Number(group.value) / 100);
+      return group.unit === "stay" ? total : total + Number(group.value || 0);
+    }, 0);
+    const childOnce = (Array.isArray(childAges) ? childAges : []).reduce((total, age) => {
+      const group = groups.find(
+        (entry) => Number(entry.minAge) <= Number(age) && Number(entry.maxAge) >= Number(age),
+      );
+      return group && group.rateType === "fixed" && group.unit === "stay"
+        ? total + Number(group.value || 0)
+        : total;
+    }, 0);
+    const adds = (p.valueAdds || []).filter((add) => valueAddIds.includes(add.id) && add.active !== false);
+    const addPerNight = adds
+      .filter((add) => String(add.unit || "").toLowerCase().includes("night"))
+      .reduce((total, add) => total + Number(add.price || 0), 0);
+    const addOnce = adds
+      .filter((add) => !String(add.unit || "").toLowerCase().includes("night"))
+      .reduce((total, add) => {
+        const unit = String(add.unit || "").toLowerCase();
+        const multiplier = unit.includes("guest") || unit.includes("person") ? adultCount + childCount : 1;
+        return total + Number(add.price || 0) * multiplier;
+      }, 0);
+    const nightlyTotal = baseNightly + occupancyPerNight + childPerNight + addPerNight;
+    const total = Math.round((nightlyTotal * nights + childOnce + addOnce) * 100) / 100;
+    const nightly = Array.from({ length: nights }, (_, index) => ({
+      date: shiftISODays(from, index),
+      base: baseNightly,
+      dynamic: 0,
+      occupancy: occupancyPerNight,
+      children: childPerNight,
+      valueAdds: addPerNight,
+      total: nightlyTotal,
+    }));
+    return clone({
+      propertyId,
+      roomId,
+      roomName: room.name || null,
+      ratePlanId: plan?.id || null,
+      ratePlanName: plan?.name || null,
+      checkIn: from,
+      checkOut: to,
+      nights,
+      travellers: { adults: adultCount, childAges, totalGuests: adultCount + childCount },
+      valueAddIds,
+      total,
+      currency: "USD",
+      breakdown: {
+        base: Math.round(baseNightly * nights * 100) / 100,
+        dynamic: 0,
+        occupancy: Math.round(occupancyPerNight * nights * 100) / 100,
+        children: Math.round((childPerNight * nights + childOnce) * 100) / 100,
+        valueAdds: Math.round((addPerNight * nights + addOnce) * 100) / 100,
+        total,
+      },
+      nightly,
+      effectiveMinStay: Number(plan?.minStay) || null,
+      effectiveMaxStay: Number(plan?.maxStay) || null,
+    });
+  },
+
   async createBooking({
     propertyId,
     roomId,

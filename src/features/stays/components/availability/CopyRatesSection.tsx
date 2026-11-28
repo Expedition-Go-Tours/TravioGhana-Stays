@@ -107,8 +107,8 @@ export default function CopyRatesSection() {
     () => allPlans.filter((plan) => effectivePlanIds.has(plan.id)),
     [allPlans, effectivePlanIds],
   );
-  const selectedRoomIds = useMemo(
-    () => Array.from(new Set(selectedPlans.map((plan) => plan.roomId))),
+  const targets = useMemo(
+    () => selectedPlans.map((plan) => ({ roomId: plan.roomId, ratePlanId: plan.id })),
     [selectedPlans],
   );
 
@@ -137,7 +137,7 @@ export default function CopyRatesSection() {
       }),
     [range.from, range.to, targetFrom, targetTo, weekdays],
   );
-  const cells = pairs.length * selectedRoomIds.length;
+  const cells = pairs.length * targets.length;
 
   const changePlanSelection = (updater: (current: Set<string>) => Set<string>) => {
     const propertyId = property?.id ?? null;
@@ -196,7 +196,7 @@ export default function CopyRatesSection() {
       toast.error("Choose at least one day of the week");
       return;
     }
-    if (!selectedRoomIds.length) {
+    if (!targets.length) {
       toast.error("Choose at least one rate plan");
       return;
     }
@@ -213,7 +213,7 @@ export default function CopyRatesSection() {
     setBusy(true);
     try {
       const result = await copyAvailabilityRange(property.id, {
-        roomIds: selectedRoomIds,
+        targets,
         from: range.from,
         to: range.to,
         targetFrom,
@@ -469,7 +469,7 @@ export default function CopyRatesSection() {
             </AvailabilityNotice>
 
             <div>
-              <Button type="button" variant="primary" onClick={review} disabled={!selectedRoomIds.length || !weekdays.length}>
+              <Button type="button" variant="primary" onClick={review} disabled={!targets.length || !weekdays.length}>
                 Review
               </Button>
             </div>
