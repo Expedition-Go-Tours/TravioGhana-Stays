@@ -44,6 +44,7 @@ export {
   ArrowDownRight,
   ArrowsDownUp,
   ArrowsDownUp as ArrowUpDown,
+  ArrowsOutCardinal,
   CaretDown,
   CaretDown as ChevronDown,
   CaretLeft,

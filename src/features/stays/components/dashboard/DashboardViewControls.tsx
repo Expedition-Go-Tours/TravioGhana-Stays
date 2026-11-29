@@ -1,20 +1,58 @@
+import { useId } from "react";
+import { Reorder, useDragControls } from "framer-motion";
 import {
   Button,
-  Checkbox,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Switch,
 } from "@/components/ui";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Download, Eye, SlidersHorizontal } from "@/features/stays/icons";
+import { ArrowsOutCardinal, Download, Eye, SlidersHorizontal } from "@/features/stays/icons";
 import type { DashboardDensity } from "./dashboardModel";
+
+function ColumnRow<K extends string>({
+  column,
+  checked,
+  onToggle,
+  onMove,
+}: {
+  column: { key: K; label: string };
+  checked: boolean;
+  onToggle: () => void;
+  onMove: (direction: -1 | 1) => void;
+}) {
+  const controls = useDragControls();
+
+  return (
+    <Reorder.Item
+      value={column.key}
+      dragListener={false}
+      dragControls={controls}
+      className="flex min-h-12 items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-soft"
+    >
+      <Switch
+        aria-label={`Show ${column.label}`}
+        checked={checked}
+        onCheckedChange={onToggle}
+      />
+      <span className="min-w-0 flex-1 text-sm leading-snug text-ink">{column.label}</span>
+      <button
+        type="button"
+        aria-label={`Reorder ${column.label}`}
+        onPointerDown={(event) => controls.start(event)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            event.preventDefault();
+            onMove(event.key === "ArrowUp" ? -1 : 1);
+          }
+        }}
+        className="grid h-8 w-8 shrink-0 cursor-grab place-items-center rounded-md text-muted transition-colors hover:bg-surface-strong hover:text-ink active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowsOutCardinal size={18} aria-hidden="true" />
+      </button>
+    </Reorder.Item>
+  );
+}
 
 /**
  * Download / Customise data / Customise view, shared by all three dashboard
@@ -25,25 +63,49 @@ export default function DashboardViewControls<K extends string>({
   columns,
   hiddenColumns,
   onToggleColumn,
+  columnOrder,
+  onColumnOrderChange,
   density,
   onDensityChange,
+  showPropertyLocation,
+  onShowPropertyLocationChange,
   onDownload,
   canDownload,
 }: {
   columns: { key: K; label: string; mandatory?: boolean }[];
   hiddenColumns: K[];
   onToggleColumn: (key: K) => void;
+  columnOrder: K[];
+  onColumnOrderChange: (order: K[]) => void;
   density: DashboardDensity;
   onDensityChange: (density: DashboardDensity) => void;
+  showPropertyLocation: boolean;
+  onShowPropertyLocationChange: (value: boolean) => void;
   onDownload: () => void;
   canDownload: boolean;
 }) {
-  const optionalColumns = columns.filter((column) => !column.mandatory);
-  const mandatoryLabels = columns.filter((column) => column.mandatory).map((column) => column.label);
-  const mandatoryText =
-    mandatoryLabels.length > 1
-      ? `${mandatoryLabels.slice(0, -1).join(", ")} and ${mandatoryLabels[mandatoryLabels.length - 1]}`
-      : mandatoryLabels[0] ?? "Required columns";
+  const densityGroup = useId();
+  const mandatoryColumns = columns.filter((column) => column.mandatory);
+  const mandatoryKeys = mandatoryColumns.map((column) => column.key);
+  const mandatorySet = new Set<K>(mandatoryKeys);
+  const byKey = new Map(columns.map((column) => [column.key, column]));
+  const sourceOrder = columnOrder.length ? columnOrder : columns.map((column) => column.key);
+  const orderedOptional = sourceOrder.filter(
+    (key) => byKey.has(key) && !mandatorySet.has(key),
+  );
+
+  const commit = (nextOptional: K[]) => {
+    onColumnOrderChange([...mandatoryKeys, ...nextOptional]);
+  };
+
+  const moveColumn = (key: K, direction: -1 | 1) => {
+    const from = orderedOptional.indexOf(key);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= orderedOptional.length) return;
+    const next = [...orderedOptional];
+    [next[from], next[to]] = [next[to], next[from]];
+    commit(next);
+  };
 
   return (
     <>
@@ -59,42 +121,70 @@ export default function DashboardViewControls<K extends string>({
             Customise data
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-72 p-2">
-          <p className="px-2 pb-1 pt-1 text-overline font-bold uppercase text-muted">Show columns</p>
-          {optionalColumns.map((column) => (
-            <Checkbox
-              key={column.key}
-              label={column.label}
-              checked={!hiddenColumns.includes(column.key)}
-              onChange={() => onToggleColumn(column.key)}
-            />
-          ))}
-          <p className="border-t border-hairline px-2 pt-2 text-caption text-muted">
-            {mandatoryText} always stay visible.
-          </p>
+        <PopoverContent align="end" className="w-[22rem] p-2">
+          <Reorder.Group
+            axis="y"
+            values={orderedOptional}
+            onReorder={(keys) => commit(keys as K[])}
+            className="m-0 list-none p-0"
+          >
+            {orderedOptional.map((key) => {
+              const column = byKey.get(key);
+              if (!column) return null;
+              return (
+                <ColumnRow
+                  key={key}
+                  column={column}
+                  checked={!hiddenColumns.includes(key)}
+                  onToggle={() => onToggleColumn(key)}
+                  onMove={(direction) => moveColumn(key, direction)}
+                />
+              );
+            })}
+          </Reorder.Group>
+
+          <div className="mt-2 border-t border-hairline px-2 pt-2">
+            <p className="pb-1 text-overline font-bold uppercase text-muted">Row density</p>
+            <div className="grid gap-0.5">
+              {(["comfortable", "compact"] as const).map((option) => (
+                <label
+                  key={option}
+                  className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md py-1.5 text-sm text-body"
+                >
+                  <input
+                    type="radio"
+                    name={densityGroup}
+                    value={option}
+                    checked={density === option}
+                    onChange={() => onDensityChange(option)}
+                    className="size-4 shrink-0 accent-brand"
+                  />
+                  <span className="capitalize">{option}</span>
+                </label>
+              ))}
+            </div>
+          </div>
         </PopoverContent>
       </Popover>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <Popover>
+        <PopoverTrigger asChild>
           <Button variant="ghost" size="sm">
             <Eye size={15} aria-hidden="true" />
             Customise view
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel className="px-3 pb-1 pt-2 text-overline font-bold uppercase text-muted">
-            Row density
-          </DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={density}
-            onValueChange={(value: string) => onDensityChange(value as DashboardDensity)}
-          >
-            <DropdownMenuRadioItem value="comfortable">Comfortable</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="compact">Compact</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-64 p-3">
+          <div className="flex items-center gap-3">
+            <Switch
+              aria-label="Show property location"
+              checked={showPropertyLocation}
+              onCheckedChange={onShowPropertyLocationChange}
+            />
+            <span className="text-sm font-medium text-ink">Show property location</span>
+          </div>
+        </PopoverContent>
+      </Popover>
     </>
   );
 }

@@ -41,7 +41,6 @@ import PropertyOperationsTable from "../components/dashboard/PropertyOperationsT
 import SettingsInsightCard from "../components/dashboard/SettingsInsightCard";
 import SettingsTable from "../components/dashboard/SettingsTable";
 import {
-  DASHBOARD_COLUMNS,
   DASHBOARD_COLUMN_KEYS,
   DASHBOARD_TABS,
   dashboardCsv,
@@ -54,6 +53,8 @@ import {
   isPropertyStatusFilter,
   readDashboardView,
   writeDashboardView,
+  readShowPropertyLocation,
+  writeShowPropertyLocation,
   type DashboardDensity,
   type DashboardFilters as Filters,
   type DashboardTab,
@@ -61,7 +62,6 @@ import {
   type DashboardViewPrefs,
 } from "../components/dashboard/dashboardModel";
 import {
-  PERFORMANCE_COLUMNS,
   PERFORMANCE_COLUMN_KEYS,
   fallbackPerformance,
   performanceCsv,
@@ -196,8 +196,9 @@ function useDashboardView<K extends string>(
   };
 
   const setDensity = (density: DashboardDensity) => update({ ...prefs, density });
+  const setColumnOrder = (columnOrder: K[]) => update({ ...prefs, columnOrder });
 
-  return { prefs, toggleColumn, setDensity };
+  return { prefs, toggleColumn, setDensity, setColumnOrder };
 }
 
 export default function StaysDashboardPage() {
@@ -211,6 +212,11 @@ export default function StaysDashboardPage() {
     ? DASHBOARD_TABS
     : (["operations", "settings"] as const);
   const [tab, setTab] = useTabParam<DashboardTab>("tab", allowedTabs, "operations");
+  const [showPropertyLocation, setShowPropertyLocation] = useState(readShowPropertyLocation);
+  const updateShowPropertyLocation = (value: boolean) => {
+    setShowPropertyLocation(value);
+    writeShowPropertyLocation(value);
+  };
 
   const [draftPeriod, setDraftPeriod] = useState<DashboardPerformancePeriod>("month-to-date");
   const [draftComparison, setDraftComparison] = useState<DashboardPerformanceComparison>("none");
@@ -309,24 +315,24 @@ export default function StaysDashboardPage() {
 
   const operationsVisibleColumns = useMemo(
     () =>
-      DASHBOARD_COLUMNS.filter((column) => !operationsView.prefs.hiddenColumns.includes(column.key)).map(
-        (column) => column.key,
+      operationsView.prefs.columnOrder.filter(
+        (key) => !operationsView.prefs.hiddenColumns.includes(key),
       ),
-    [operationsView.prefs.hiddenColumns],
+    [operationsView.prefs.columnOrder, operationsView.prefs.hiddenColumns],
   );
   const performanceVisibleColumns = useMemo(
     () =>
-      PERFORMANCE_COLUMNS.filter((column) => !performanceView.prefs.hiddenColumns.includes(column.key)).map(
-        (column) => column.key,
+      performanceView.prefs.columnOrder.filter(
+        (key) => !performanceView.prefs.hiddenColumns.includes(key),
       ),
-    [performanceView.prefs.hiddenColumns],
+    [performanceView.prefs.columnOrder, performanceView.prefs.hiddenColumns],
   );
   const settingsVisibleColumns = useMemo(
     () =>
-      SETTINGS_COLUMNS.filter((column) => !settingsView.prefs.hiddenColumns.includes(column.key)).map(
-        (column) => column.key,
+      settingsView.prefs.columnOrder.filter(
+        (key) => !settingsView.prefs.hiddenColumns.includes(key),
       ),
-    [settingsView.prefs.hiddenColumns],
+    [settingsView.prefs.columnOrder, settingsView.prefs.hiddenColumns],
   );
 
   const setFilterParam = (key: string, value: string, empty: string) => {
@@ -499,8 +505,12 @@ export default function StaysDashboardPage() {
             onStatusChange={(value) => setFilterParam("status", value, "All")}
             hiddenColumns={operationsView.prefs.hiddenColumns}
             onToggleColumn={operationsView.toggleColumn}
+            columnOrder={operationsView.prefs.columnOrder}
+            onColumnOrderChange={operationsView.setColumnOrder}
             density={operationsView.prefs.density}
             onDensityChange={operationsView.setDensity}
+            showPropertyLocation={showPropertyLocation}
+            onShowPropertyLocationChange={updateShowPropertyLocation}
             onDownload={downloadOperations}
             canDownload={filteredRows.length > 0}
           />
@@ -509,9 +519,11 @@ export default function StaysDashboardPage() {
               <PropertyOperationsTable
                 rows={filteredRows}
                 hiddenColumns={operationsView.prefs.hiddenColumns}
+                columnOrder={operationsView.prefs.columnOrder}
                 density={operationsView.prefs.density}
                 canOpenProperty={canOpen("/stays/properties")}
                 canOpenChat={canOpen("/stays/customers")}
+                showPropertyLocation={showPropertyLocation}
               />
             </div>
           </Card>
@@ -540,8 +552,12 @@ export default function StaysDashboardPage() {
               loading={dashboard.isFetching}
               hiddenColumns={performanceView.prefs.hiddenColumns}
               onToggleColumn={performanceView.toggleColumn}
+              columnOrder={performanceView.prefs.columnOrder}
+              onColumnOrderChange={performanceView.setColumnOrder}
               density={performanceView.prefs.density}
               onDensityChange={performanceView.setDensity}
+              showPropertyLocation={showPropertyLocation}
+              onShowPropertyLocationChange={updateShowPropertyLocation}
               onDownload={downloadPerformance}
               canDownload={filteredPerformanceRows.length > 0}
             />
@@ -550,9 +566,11 @@ export default function StaysDashboardPage() {
                 <PerformanceTable
                   rows={filteredPerformanceRows}
                   hiddenColumns={performanceView.prefs.hiddenColumns}
+                  columnOrder={performanceView.prefs.columnOrder}
                   density={performanceView.prefs.density}
                   currency={dashboard.data.currency}
                   canOpenProperty={canOpen("/stays/properties")}
+                  showPropertyLocation={showPropertyLocation}
                 />
               </div>
             </Card>
@@ -567,8 +585,12 @@ export default function StaysDashboardPage() {
               columns={SETTINGS_COLUMNS}
               hiddenColumns={settingsView.prefs.hiddenColumns}
               onToggleColumn={settingsView.toggleColumn}
+              columnOrder={settingsView.prefs.columnOrder}
+              onColumnOrderChange={settingsView.setColumnOrder}
               density={settingsView.prefs.density}
               onDensityChange={settingsView.setDensity}
+              showPropertyLocation={showPropertyLocation}
+              onShowPropertyLocationChange={updateShowPropertyLocation}
               onDownload={downloadSettings}
               canDownload={filteredSettingsRows.length > 0}
             />
@@ -578,8 +600,10 @@ export default function StaysDashboardPage() {
               <SettingsTable
                 rows={filteredSettingsRows}
                 hiddenColumns={settingsView.prefs.hiddenColumns}
+                columnOrder={settingsView.prefs.columnOrder}
                 density={settingsView.prefs.density}
                 canOpenProperty={canOpen("/stays/properties")}
+                showPropertyLocation={showPropertyLocation}
               />
             </div>
           </Card>

@@ -8,8 +8,8 @@ import {
   Lock,
   Eye,
   EyeOff,
-  MapPin,
-  Package,
+  House,
+  CalendarRange,
   BarChart3,
   Compass,
 } from "@/features/stays/icons";
@@ -36,9 +36,9 @@ function OneTapHandler({ onSuccess }) {
 }
 
 const FEATURES = [
-  { icon: Package, label: "Create and publish tours" },
-  { icon: MapPin, label: "Manage destinations and availability" },
-  { icon: BarChart3, label: "Track bookings and performance" },
+  { icon: House, label: "Publish and manage property listings" },
+  { icon: CalendarRange, label: "Keep availability and rates up to date" },
+  { icon: BarChart3, label: "Track reservations and performance" },
 ];
 
 const fadeUp = {
@@ -135,31 +135,66 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
-        className="flex w-full max-w-5xl xl:max-w-6xl min-h-0 sm:min-h-[560px] bg-white sm:rounded-2xl sm:shadow-xl sm:shadow-slate-900/10 overflow-hidden"
+        className="flex w-full max-w-5xl flex-col overflow-hidden bg-white sm:min-h-[600px] sm:rounded-2xl sm:shadow-xl sm:shadow-slate-900/10 lg:min-h-[640px] lg:flex-row xl:max-w-6xl"
       >
-        {/* Image panel */}
-        <div className="hidden lg:flex lg:w-[45%] xl:w-[42%] relative">
+        {/* Mobile hero */}
+        <div className="relative h-52 shrink-0 overflow-hidden bg-emerald-950 lg:hidden">
           <img
             src={supplierLoginImage}
-            alt="African travel and safari experiences"
-            className="absolute inset-0 w-full h-full object-cover"
+            alt="Thatched garden bungalows surrounded by palm trees at a tropical property"
+            width={736}
+            height={981}
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-linear-to-t from-emerald-700/30 via-emerald-800/15 to-emerald-900/5" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-black/45" />
+          <div className="relative flex h-full flex-col justify-between p-5 text-white">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-950/40">
+                <Compass size={15} className="text-white" />
+              </div>
+              <span
+                className="text-sm font-bold tracking-tight"
+                style={{ fontFamily: "'DM Sans', system-ui, sans-serif", letterSpacing: "-0.02em" }}
+              >
+                TravioGhana
+              </span>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
+                Supplier platform
+              </p>
+              <h1 className="mt-1 text-xl font-bold leading-tight text-white">Stays Supplier Dashboard</h1>
+            </div>
+          </div>
+        </div>
+
+        {/* Image panel */}
+        <div className="relative hidden bg-emerald-950 lg:flex lg:w-[43%] xl:w-[41%]">
+          <img
+            src={supplierLoginImage}
+            alt="Thatched garden bungalows surrounded by palm trees at a tropical property"
+            width={736}
+            height={981}
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-black/45" />
 
           <div className="relative z-10 flex flex-col p-6 xl:p-8 text-white flex-1">
             <motion.div variants={fadeUp} className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-linear-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-950/40">
                 <Compass size={15} className="text-white" />
               </div>
-              <span className="text-sm font-bold tracking-tight" style={{ fontFamily: "'DM Sans', system-ui, sans-serif", letterSpacing: "-0.02em" }}>Travio Ghana</span>
+              <span className="text-sm font-bold tracking-tight" style={{ fontFamily: "'DM Sans', system-ui, sans-serif", letterSpacing: "-0.02em" }}>TravioGhana</span>
             </motion.div>
 
             <motion.div variants={fadeUp} className="mt-3">
               <h1 className="text-xl xl:text-2xl font-bold leading-snug mb-2 text-white drop-shadow-sm">
-                Supplier Dashboard
+                Stays Supplier Dashboard
               </h1>
-              <p className="text-white/70 text-sm leading-relaxed max-w-sm">
-                Sign in to create tours, manage bookings, and grow your travel business across Africa.
+              <p className="text-white/80 text-sm leading-relaxed max-w-sm">
+                Sign in to manage your properties, availability, rates and reservations.
               </p>
             </motion.div>
 
@@ -167,7 +202,7 @@ export default function LoginPage() {
 
             <motion.ul variants={stagger} initial="initial" animate="animate" className="space-y-2">
               {FEATURES.map(({ icon: Icon, label }) => (
-                <motion.li key={label} variants={fadeUp} className="flex items-center gap-2.5 text-white/80">
+                <motion.li key={label} variants={fadeUp} className="flex items-center gap-2.5 text-white/85">
                   <span className="w-7 h-7 rounded-md bg-white/10 backdrop-blur-sm flex items-center justify-center shrink-0 ring-1 ring-white/15">
                     <Icon size={13} />
                   </span>
@@ -180,7 +215,7 @@ export default function LoginPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5, duration: 0.4 }}
-              className="text-[10px] text-white/35 mt-3"
+              className="text-[10px] text-white/55 mt-3"
             >
               Access is limited to approved and active suppliers.
             </motion.p>
@@ -188,21 +223,13 @@ export default function LoginPage() {
         </div>
 
         {/* Form panel */}
-        <div className="flex-1 flex items-center justify-center p-8 lg:p-12">
+        <div className="flex flex-1 items-center justify-center p-6 sm:p-8 lg:p-12">
           <div className="w-full max-w-md">
-            {/* Mobile brand */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.35 }}
-              className="lg:hidden text-center mb-8"
-            >
-              <div className="hidden sm:inline-flex items-center justify-center w-12 h-12 rounded-xl bg-linear-to-br from-emerald-500 to-emerald-700 shadow-lg shadow-emerald-950/20 mb-3">
-                <Compass size={20} className="text-white" />
-              </div>
-              <h1 className="text-2xl font-bold text-slate-800">Supplier Login</h1>
-              <p className="text-sm text-slate-500 mt-1">Approved & active suppliers only</p>
-            </motion.div>
+            {/* Mobile heading */}
+            <div className="mb-6 lg:hidden">
+              <h2 className="text-xl font-bold text-slate-800">Sign in</h2>
+              <p className="mt-1 text-sm text-slate-500">Approved &amp; active suppliers only</p>
+            </div>
 
             {/* Desktop heading */}
             <div className="hidden lg:block mb-6">
@@ -317,7 +344,7 @@ export default function LoginPage() {
                 rel="noopener noreferrer"
                 className="text-emerald-600 hover:text-emerald-700 font-medium underline underline-offset-2"
               >
-                Create one on Travio Ghana
+                Create one on TravioGhana
               </a>
             </p>
 

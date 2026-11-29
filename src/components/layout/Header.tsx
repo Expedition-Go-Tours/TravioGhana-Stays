@@ -36,6 +36,7 @@ export default function Header() {
   const user = useAuthStore((state) => state.user);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const themeMode = useThemeStore((state) => state.mode);
+  const resolvedTheme = useThemeStore((state) => state.resolved);
   const setThemeMode = useThemeStore((state) => state.setMode);
 
   const displayName = user?.name || "Your account";
@@ -74,9 +75,14 @@ export default function Header() {
 
       <Link
         to="/stays"
-        className="flex h-11 shrink-0 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white dark:px-2"
+        className="flex h-11 shrink-0 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={logoSrc} alt="Travio Ghana — Stays dashboard home" className="h-auto w-[108px] sm:w-[140px] lg:w-[160px] dark:w-[96px] sm:dark:w-[124px]" />
+        <img
+          src={logoSrc}
+          alt="TravioGhana — Stays dashboard home"
+          style={{ filter: resolvedTheme === "dark" ? "brightness(1.55) saturate(1.15)" : undefined }}
+          className="h-auto w-[108px] sm:w-[140px] lg:w-[160px]"
+        />
       </Link>
 
       <div className="flex min-w-0 flex-1 items-center justify-end sm:justify-center sm:px-4">

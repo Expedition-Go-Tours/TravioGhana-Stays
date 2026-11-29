@@ -33,9 +33,9 @@ const MOCK_USER = {
 
 const MOCK_SUPPLIER_PROFILE = {
   status: "ACTIVE",
-  businessName: "Travio Ghana Stays (demo)",
+  businessName: "TravioGhana Stays (demo)",
   supplierSince: "2021-03-04T00:00:00.000Z",
-  businessInfo: { legalBusinessName: "Travio Ghana Stays (demo)" },
+  businessInfo: { legalBusinessName: "TravioGhana Stays (demo)" },
 };
 
 /**

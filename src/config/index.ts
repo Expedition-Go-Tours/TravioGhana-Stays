@@ -92,7 +92,7 @@ const env = {
   VITE_ENABLE_ANALYTICS: envBool(import.meta.env.VITE_ENABLE_ANALYTICS, false),
 
   // App
-  VITE_APP_NAME: envString(import.meta.env.VITE_APP_NAME, 'Travio Ghana Supplier Dashboard'),
+  VITE_APP_NAME: envString(import.meta.env.VITE_APP_NAME, 'TravioGhana Supplier Dashboard'),
   VITE_APP_VERSION: envString(import.meta.env.VITE_APP_VERSION, '1.0.0'),
   VITE_APP_ENV: appEnv,
   VITE_BASE_URL: envString(import.meta.env.VITE_BASE_URL, '/'),
@@ -114,7 +114,7 @@ const env = {
   VITE_GOOGLE_MAPS_API_KEY: envString(import.meta.env.VITE_GOOGLE_MAPS_API_KEY, ''),
 
   // Public platforms (live product preview URLs)
-  // Travio Ghana. This was keyed VITE_TRAVIO_AFRICA_URL, which collides by name
+  // TravioGhana. This was keyed VITE_TRAVIO_AFRICA_URL, which collides by name
   // with the separate Travio Africa brand (travioafrica.com — config/brands.js),
   // while `.env` has always written VITE_TRAVIO_GHANA_URL. The two never met, so
   // only the fallback below ever produced the link. Accept both names.

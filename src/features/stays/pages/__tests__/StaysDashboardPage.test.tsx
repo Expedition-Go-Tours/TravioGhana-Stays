@@ -198,6 +198,21 @@ describe("StaysDashboardPage — operations homepage", () => {
     expect(within(rows[2]).getByText("Under review")).toBeTruthy();
   });
 
+  it("toggles property location globally from Customise view", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("region", { name: "Happening today" });
+
+    expect(screen.getByText("Accra, Greater Accra")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Customise view" }));
+    const toggle = screen.getByRole("switch", { name: "Show property location" });
+    expect(toggle).toBeChecked();
+
+    await user.click(toggle);
+    expect(screen.queryByText("Accra, Greater Accra")).toBeNull();
+    expect(localStorage.getItem("stays.dashboard.show-location.v1")).toBe("false");
+  });
+
   it("shows a property's cover from the properties list when the dashboard omits it", async () => {
     setWide(true);
     const cover = "https://cdn.example.com/akwaaba-cover.jpg";
@@ -265,11 +280,11 @@ describe("StaysDashboardPage — operations homepage", () => {
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
     expect(headers).toEqual([
       "Property",
-      "Status on Travio",
+      "Status on TravioGhana",
       "Arrivals in next 48 hours",
       "Departures in next 48 hours",
       "Guest messages",
-      "Travio messages",
+      "TravioGhana messages",
     ]);
 
     const pausedRow = within(table)
@@ -279,6 +294,36 @@ describe("StaysDashboardPage — operations homepage", () => {
 
     await user.click(within(table).getByRole("link", { name: "Kumasi Gardens Lodge" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/stays/properties/p2"));
+  });
+
+  it("reorders dashboard columns from Customise data and persists the order", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    renderPage();
+
+    const table = await screen.findByRole("table", { name: "Property operations" });
+    await user.click(screen.getByRole("button", { name: "Customise data" }));
+    const handle = screen.getByRole("button", { name: "Reorder Departures in next 48 hours" });
+    handle.focus();
+    await user.keyboard("{ArrowUp}");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+      expect(headers.slice(0, 4)).toEqual([
+        "Property",
+        "Status on TravioGhana",
+        "Departures in next 48 hours",
+        "Arrivals in next 48 hours",
+      ]);
+    });
+    const stored = JSON.parse(localStorage.getItem("stays.dashboard.view.operations.v1") || "{}");
+    expect(stored.columnOrder.slice(0, 4)).toEqual([
+      "property",
+      "status",
+      "departuresNext48h",
+      "arrivalsNext48h",
+    ]);
   });
 
   it("shows the Performance summary and per-property table", async () => {
@@ -385,7 +430,7 @@ describe("StaysDashboardPage — operations homepage", () => {
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
     expect(headers).toEqual([
       "Property",
-      "Travio Rewards",
+      "TravioGhana Rewards",
       "Preferred",
       "Minimum stay",
       "Local rates",

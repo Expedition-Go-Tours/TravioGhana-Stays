@@ -16,13 +16,15 @@ type PropertyIdentity = {
 
 const THUMB = "h-10 w-14 shrink-0 rounded-lg";
 
-/** Cover thumbnail + name + city, shared by the three dashboard tables. */
+/** Cover thumbnail + name + optional location, shared by the three dashboard tables. */
 export default function DashboardPropertyIdentity({
   row,
   canOpen,
+  showLocation = true,
 }: {
   row: PropertyIdentity;
   canOpen: boolean;
+  showLocation?: boolean;
 }) {
   const photo = resolvePropertyPhoto(row);
 
@@ -57,10 +59,14 @@ export default function DashboardPropertyIdentity({
         ) : (
           <span className="block truncate text-sm font-semibold text-ink">{row.name}</span>
         )}
-        <span className="mt-0.5 flex items-center gap-1 text-caption text-muted">
-          <MapPin size={12} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{[row.city, row.region].filter(Boolean).join(", ") || "Location pending"}</span>
-        </span>
+        {showLocation && (
+          <span className="mt-0.5 flex items-center gap-1 text-caption text-muted">
+            <MapPin size={12} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">
+              {[row.city, row.region].filter(Boolean).join(", ") || "Location pending"}
+            </span>
+          </span>
+        )}
       </span>
     </span>
   );

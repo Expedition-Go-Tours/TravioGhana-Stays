@@ -18,7 +18,7 @@ export type SettingsColumn = {
 
 export const SETTINGS_COLUMNS: SettingsColumn[] = [
   { key: "property", label: "Property", mandatory: true },
-  { key: "rewards", label: "Travio Rewards" },
+  { key: "rewards", label: "TravioGhana Rewards" },
   { key: "preferred", label: "Preferred" },
   { key: "minimumStay", label: "Minimum stay" },
   { key: "localRates", label: "Local rates" },
@@ -64,7 +64,9 @@ export function settingsCsv(
   rows: DashboardSettingsProperty[],
   visibleColumns: SettingsColumnKey[],
 ): string {
-  const columns = SETTINGS_COLUMNS.filter((column) => visibleColumns.includes(column.key));
+  const columns = visibleColumns
+    .map((key) => SETTINGS_COLUMNS.find((column) => column.key === key))
+    .filter((column): column is (typeof SETTINGS_COLUMNS)[number] => Boolean(column));
   return toCsv(
     columns.map((column) => column.label),
     rows.map((row) => columns.map((column) => settingsValue(row, column.key))),

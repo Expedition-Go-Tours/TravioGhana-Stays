@@ -35,15 +35,17 @@ function PropertyCard({
   row,
   canOpenProperty,
   canOpenChat,
+  showPropertyLocation,
 }: {
   row: DashboardPropertyRow;
   canOpenProperty: boolean;
   canOpenChat: boolean;
+  showPropertyLocation: boolean;
 }) {
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} />
+        <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} showLocation={showPropertyLocation} />
         <div className="flex shrink-0 flex-col items-end gap-1">
           <PropertyStatus row={row} />
         </div>
@@ -82,7 +84,7 @@ function PropertyCard({
         </div>
         <div>
           <dt className="flex items-center gap-1 text-caption font-semibold text-muted">
-            <XCircle size={13} aria-hidden="true" /> Travio messages
+            <XCircle size={13} aria-hidden="true" /> TravioGhana messages
           </dt>
           <dd className="mt-0.5">
             <CountCell value={row.supportMessages} />
@@ -100,18 +102,24 @@ function PropertyCard({
 export default function PropertyOperationsTable({
   rows,
   hiddenColumns,
+  columnOrder,
   density,
   canOpenProperty,
   canOpenChat,
+  showPropertyLocation,
 }: {
   rows: DashboardPropertyRow[];
   hiddenColumns: DashboardColumnKey[];
+  columnOrder: DashboardColumnKey[];
   density: DashboardDensity;
   canOpenProperty: boolean;
   canOpenChat: boolean;
+  showPropertyLocation: boolean;
 }) {
   const cellByKey: Record<DashboardColumnKey, DataColumn<DashboardPropertyRow>["cell"]> = {
-    property: (row) => <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} />,
+    property: (row) => (
+      <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} showLocation={showPropertyLocation} />
+    ),
     status: (row) => <PropertyStatus row={row} />,
     arrivalsNext48h: (row) => <CountCell value={row.arrivalsNext48h} />,
     departuresNext48h: (row) => <CountCell value={row.departuresNext48h} />,
@@ -130,15 +138,19 @@ export default function PropertyOperationsTable({
     supportMessages: (row) => <CountCell value={row.supportMessages} />,
   };
 
-  const columns: DataColumn<DashboardPropertyRow>[] = DASHBOARD_COLUMNS.filter(
-    (column) => !hiddenColumns.includes(column.key),
-  ).map((column) => ({
-    key: column.key,
-    header: column.label,
-    cell: cellByKey[column.key],
-    sortable: column.key === "property",
-    sortValue: column.key === "property" ? (row) => row.name : undefined,
-  }));
+  const columns: DataColumn<DashboardPropertyRow>[] = columnOrder
+    .map((key) => DASHBOARD_COLUMNS.find((column) => column.key === key))
+    .filter(
+      (column): column is (typeof DASHBOARD_COLUMNS)[number] =>
+        Boolean(column) && !hiddenColumns.includes(column!.key),
+    )
+    .map((column) => ({
+      key: column.key,
+      header: column.label,
+      cell: cellByKey[column.key],
+      sortable: column.key === "property",
+      sortValue: column.key === "property" ? (row) => row.name : undefined,
+    }));
 
   return (
     <DataTable
@@ -148,7 +160,12 @@ export default function PropertyOperationsTable({
       density={density}
       getRowKey={(row) => row.id}
       renderCard={(row) => (
-        <PropertyCard row={row} canOpenProperty={canOpenProperty} canOpenChat={canOpenChat} />
+        <PropertyCard
+          row={row}
+          canOpenProperty={canOpenProperty}
+          canOpenChat={canOpenChat}
+          showPropertyLocation={showPropertyLocation}
+        />
       )}
       empty={
         <EmptyState

@@ -182,7 +182,7 @@ export function BookingDetailSheet({ bookingId, booking, loading, currency, onCl
                   )}
                 </dl>
                 <p className="mt-2 text-caption text-muted">
-                  {stopped ? "This stay will not be paid out." : "Collected by Travio Ghana and paid out after the stay."}
+                  {stopped ? "This stay will not be paid out." : "Collected by TravioGhana and paid out after the stay."}
                 </p>
               </Section>
 

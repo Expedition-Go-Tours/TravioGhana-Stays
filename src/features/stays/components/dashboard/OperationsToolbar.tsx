@@ -17,8 +17,12 @@ export default function OperationsToolbar({
   onStatusChange,
   hiddenColumns,
   onToggleColumn,
+  columnOrder,
+  onColumnOrderChange,
   density,
   onDensityChange,
+  showPropertyLocation,
+  onShowPropertyLocationChange,
   onDownload,
   canDownload,
 }: {
@@ -26,8 +30,12 @@ export default function OperationsToolbar({
   onStatusChange: (value: PropertyStatusFilter) => void;
   hiddenColumns: DashboardColumnKey[];
   onToggleColumn: (key: DashboardColumnKey) => void;
+  columnOrder: DashboardColumnKey[];
+  onColumnOrderChange: (order: DashboardColumnKey[]) => void;
   density: DashboardDensity;
   onDensityChange: (value: DashboardDensity) => void;
+  showPropertyLocation: boolean;
+  onShowPropertyLocationChange: (value: boolean) => void;
   onDownload: () => void;
   canDownload: boolean;
 }) {
@@ -54,8 +62,12 @@ export default function OperationsToolbar({
           columns={DASHBOARD_COLUMNS}
           hiddenColumns={hiddenColumns}
           onToggleColumn={onToggleColumn}
+          columnOrder={columnOrder}
+          onColumnOrderChange={onColumnOrderChange}
           density={density}
           onDensityChange={onDensityChange}
+          showPropertyLocation={showPropertyLocation}
+          onShowPropertyLocationChange={onShowPropertyLocationChange}
           onDownload={onDownload}
           canDownload={canDownload}
         />

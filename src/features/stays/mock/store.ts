@@ -1458,7 +1458,7 @@ export const staysMock = {
     const member = pendingInviteFor(token);
     const business = db.account?.business?.businessInfo || {};
     return {
-      supplierName: business.displayName || business.legalBusinessName || "Travio Ghana Stays (demo)",
+      supplierName: business.displayName || business.legalBusinessName || "TravioGhana Stays (demo)",
       invitedEmail: member.email,
       roles: clone(member.roles || []),
       invitedBy: db.account?.user?.name || "",

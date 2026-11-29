@@ -31,7 +31,7 @@ function ProgramCell({ eligible, label }: { eligible: boolean; label: string }) 
   return (
     <span className="inline-flex items-center gap-1 text-sm text-muted">
       {eligibleLabel(false)}
-      <Tooltip content={`${label} eligibility is reviewed by Travio.`}>
+      <Tooltip content={`${label} eligibility is reviewed by TravioGhana.`}>
         <span tabIndex={0} aria-label={`About ${label}`} role="img" className="cursor-help rounded-full">
           <Info size={12} aria-hidden="true" className="text-subtle" />
         </span>
@@ -40,16 +40,24 @@ function ProgramCell({ eligible, label }: { eligible: boolean; label: string }) 
   );
 }
 
-function PhoneCard({ row, canOpen }: { row: DashboardSettingsProperty; canOpen: boolean }) {
+function PhoneCard({
+  row,
+  canOpen,
+  showPropertyLocation,
+}: {
+  row: DashboardSettingsProperty;
+  canOpen: boolean;
+  showPropertyLocation: boolean;
+}) {
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <DashboardPropertyIdentity row={row} canOpen={canOpen} />
+        <DashboardPropertyIdentity row={row} canOpen={canOpen} showLocation={showPropertyLocation} />
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-hairline pt-3 text-sm">
         <div>
-          <dt className="text-caption font-semibold text-muted">Travio Rewards</dt>
-          <dd className="mt-0.5"><ProgramCell eligible={row.rewardsEligible} label="Travio Rewards" /></dd>
+          <dt className="text-caption font-semibold text-muted">TravioGhana Rewards</dt>
+          <dd className="mt-0.5"><ProgramCell eligible={row.rewardsEligible} label="TravioGhana Rewards" /></dd>
         </div>
         <div>
           <dt className="text-caption font-semibold text-muted">Preferred</dt>
@@ -82,17 +90,23 @@ function PhoneCard({ row, canOpen }: { row: DashboardSettingsProperty; canOpen: 
 export default function SettingsTable({
   rows,
   hiddenColumns,
+  columnOrder,
   density,
   canOpenProperty,
+  showPropertyLocation,
 }: {
   rows: DashboardSettingsProperty[];
   hiddenColumns: SettingsColumnKey[];
+  columnOrder: SettingsColumnKey[];
   density: DashboardDensity;
   canOpenProperty: boolean;
+  showPropertyLocation: boolean;
 }) {
   const cellByKey: Record<SettingsColumnKey, DataColumn<DashboardSettingsProperty>["cell"]> = {
-    property: (row) => <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} />,
-    rewards: (row) => <ProgramCell eligible={row.rewardsEligible} label="Travio Rewards" />,
+    property: (row) => (
+      <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} showLocation={showPropertyLocation} />
+    ),
+    rewards: (row) => <ProgramCell eligible={row.rewardsEligible} label="TravioGhana Rewards" />,
     preferred: (row) => <ProgramCell eligible={row.preferredEligible} label="Preferred" />,
     minimumStay: (row) => (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ink">
@@ -105,15 +119,19 @@ export default function SettingsTable({
     listingScore: (row) => <ListingScoreBar score={row.listingScore} />,
   };
 
-  const columns: DataColumn<DashboardSettingsProperty>[] = SETTINGS_COLUMNS.filter(
-    (column) => !hiddenColumns.includes(column.key),
-  ).map((column) => ({
-    key: column.key,
-    header: column.label,
-    cell: cellByKey[column.key],
-    sortable: column.key === "property",
-    sortValue: column.key === "property" ? (row) => row.name : undefined,
-  }));
+  const columns: DataColumn<DashboardSettingsProperty>[] = columnOrder
+    .map((key) => SETTINGS_COLUMNS.find((column) => column.key === key))
+    .filter(
+      (column): column is (typeof SETTINGS_COLUMNS)[number] =>
+        Boolean(column) && !hiddenColumns.includes(column!.key),
+    )
+    .map((column) => ({
+      key: column.key,
+      header: column.label,
+      cell: cellByKey[column.key],
+      sortable: column.key === "property",
+      sortValue: column.key === "property" ? (row) => row.name : undefined,
+    }));
 
   return (
     <DataTable
@@ -122,7 +140,9 @@ export default function SettingsTable({
       rows={rows}
       density={density}
       getRowKey={(row) => row.id}
-      renderCard={(row) => <PhoneCard row={row} canOpen={canOpenProperty} />}
+      renderCard={(row) => (
+        <PhoneCard row={row} canOpen={canOpenProperty} showPropertyLocation={showPropertyLocation} />
+      )}
       empty={
         <EmptyState
           compact

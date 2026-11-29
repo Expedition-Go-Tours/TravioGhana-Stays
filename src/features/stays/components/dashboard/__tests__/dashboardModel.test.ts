@@ -3,13 +3,16 @@ import type { DashboardPropertyRow } from "@/types/stays";
 import {
   DASHBOARD_COLUMN_KEYS,
   DEFAULT_DASHBOARD_VIEW,
+  DEFAULT_SHOW_PROPERTY_LOCATION,
   dashboardCsv,
   dashboardCsvFilename,
   dashboardHasActiveFilters,
   dashboardLocationOptions,
   filterDashboardProperties,
   readDashboardView,
+  readShowPropertyLocation,
   writeDashboardView,
+  writeShowPropertyLocation,
 } from "../dashboardModel";
 
 const ROWS: DashboardPropertyRow[] = [
@@ -89,7 +92,7 @@ describe("dashboard CSV", () => {
   it("exports the visible columns and the friendly paused label", () => {
     const csv = dashboardCsv(ROWS.slice(0, 2), ["property", "status", "guestMessages"]);
     const lines = csv.split("\r\n");
-    expect(lines[0]).toBe("Property,Status on Travio,Guest messages");
+    expect(lines[0]).toBe("Property,Status on TravioGhana,Guest messages");
     expect(lines[1]).toBe("Akwaaba Coast Hotel — Accra,Live,3");
     expect(lines[2]).toBe("Kumasi Gardens Lodge — Kumasi,Closed / Not bookable,1");
   });
@@ -105,30 +108,54 @@ describe("dashboard CSV", () => {
 });
 
 describe("dashboard view preferences", () => {
-  it("round-trips visible columns and density through local storage", () => {
-    expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual(DEFAULT_DASHBOARD_VIEW);
+  const defaultView = { ...DEFAULT_DASHBOARD_VIEW, columnOrder: [...DASHBOARD_COLUMN_KEYS] };
 
-    writeDashboardView("operations", { hiddenColumns: ["guestMessages"], density: "compact" });
+  it("round-trips visible columns, density and order through local storage", () => {
+    expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual(defaultView);
+
+    const columnOrder = ["property", "guestMessages", "status", ...DASHBOARD_COLUMN_KEYS.filter(
+      (key) => !["property", "guestMessages", "status"].includes(key),
+    )] as typeof DASHBOARD_COLUMN_KEYS;
+    writeDashboardView("operations", {
+      hiddenColumns: ["guestMessages"],
+      density: "compact",
+      columnOrder,
+    });
     expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual({
       hiddenColumns: ["guestMessages"],
       density: "compact",
+      columnOrder,
     });
   });
 
   it("keeps each tab's preference separate", () => {
-    writeDashboardView("operations", { hiddenColumns: ["guestMessages"], density: "compact" });
-    expect(readDashboardView("performance", DASHBOARD_COLUMN_KEYS)).toEqual(DEFAULT_DASHBOARD_VIEW);
-    expect(readDashboardView("settings", DASHBOARD_COLUMN_KEYS)).toEqual(DEFAULT_DASHBOARD_VIEW);
+    writeDashboardView("operations", {
+      hiddenColumns: ["guestMessages"],
+      density: "compact",
+      columnOrder: [...DASHBOARD_COLUMN_KEYS],
+    });
+    expect(readDashboardView("performance", DASHBOARD_COLUMN_KEYS)).toEqual(defaultView);
+    expect(readDashboardView("settings", DASHBOARD_COLUMN_KEYS)).toEqual(defaultView);
   });
 
-  it("ignores unknown columns and corrupt payloads", () => {
+  it("ignores unknown columns, invalid order and corrupt payloads", () => {
     localStorage.setItem(
       "stays.dashboard.view.operations.v1",
-      JSON.stringify({ hiddenColumns: ["bogus"], density: "huge" }),
+      JSON.stringify({ hiddenColumns: ["bogus"], density: "huge", columnOrder: ["bogus"] }),
     );
-    expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual(DEFAULT_DASHBOARD_VIEW);
+    expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual(defaultView);
 
     localStorage.setItem("stays.dashboard.view.operations.v1", "{not json");
-    expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual(DEFAULT_DASHBOARD_VIEW);
+    expect(readDashboardView("operations", DASHBOARD_COLUMN_KEYS)).toEqual(defaultView);
+  });
+});
+
+describe("property location preference", () => {
+  it("defaults to visible and persists the global choice", () => {
+    expect(readShowPropertyLocation()).toBe(DEFAULT_SHOW_PROPERTY_LOCATION);
+    writeShowPropertyLocation(false);
+    expect(readShowPropertyLocation()).toBe(false);
+    writeShowPropertyLocation(true);
+    expect(readShowPropertyLocation()).toBe(true);
   });
 });

@@ -22,8 +22,12 @@ export default function PerformanceToolbar({
   loading,
   hiddenColumns,
   onToggleColumn,
+  columnOrder,
+  onColumnOrderChange,
   density,
   onDensityChange,
+  showPropertyLocation,
+  onShowPropertyLocationChange,
   onDownload,
   canDownload,
 }: {
@@ -35,8 +39,12 @@ export default function PerformanceToolbar({
   loading: boolean;
   hiddenColumns: PerformanceColumnKey[];
   onToggleColumn: (key: PerformanceColumnKey) => void;
+  columnOrder: PerformanceColumnKey[];
+  onColumnOrderChange: (order: PerformanceColumnKey[]) => void;
   density: DashboardDensity;
   onDensityChange: (density: DashboardDensity) => void;
+  showPropertyLocation: boolean;
+  onShowPropertyLocationChange: (value: boolean) => void;
   onDownload: () => void;
   canDownload: boolean;
 }) {
@@ -77,8 +85,12 @@ export default function PerformanceToolbar({
           columns={PERFORMANCE_COLUMNS}
           hiddenColumns={hiddenColumns}
           onToggleColumn={onToggleColumn}
+          columnOrder={columnOrder}
+          onColumnOrderChange={onColumnOrderChange}
           density={density}
           onDensityChange={onDensityChange}
+          showPropertyLocation={showPropertyLocation}
+          onShowPropertyLocationChange={onShowPropertyLocationChange}
           onDownload={onDownload}
           canDownload={canDownload}
         />

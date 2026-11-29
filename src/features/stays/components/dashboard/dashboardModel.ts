@@ -25,11 +25,11 @@ export type DashboardColumn = {
 
 export const DASHBOARD_COLUMNS: DashboardColumn[] = [
   { key: "property", label: "Property", mandatory: true },
-  { key: "status", label: "Status on Travio", mandatory: true },
+  { key: "status", label: "Status on TravioGhana" },
   { key: "arrivalsNext48h", label: "Arrivals in next 48 hours" },
   { key: "departuresNext48h", label: "Departures in next 48 hours" },
   { key: "guestMessages", label: "Guest messages" },
-  { key: "supportMessages", label: "Travio messages" },
+  { key: "supportMessages", label: "TravioGhana messages" },
 ];
 
 export type DashboardDensity = "comfortable" | "compact";
@@ -40,12 +40,36 @@ export type DashboardViewKey = DashboardTab;
 export type DashboardViewPrefs<K extends string = DashboardColumnKey> = {
   hiddenColumns: K[];
   density: DashboardDensity;
+  columnOrder: K[];
 };
 
 export const DEFAULT_DASHBOARD_VIEW: DashboardViewPrefs = {
   hiddenColumns: [],
   density: "comfortable",
+  columnOrder: [],
 };
+
+export const DEFAULT_SHOW_PROPERTY_LOCATION = true;
+const SHOW_PROPERTY_LOCATION_KEY = "stays.dashboard.show-location.v1";
+
+/** Global dashboard preference: show each property's city/region under its name. */
+export function readShowPropertyLocation(): boolean {
+  if (typeof window === "undefined") return DEFAULT_SHOW_PROPERTY_LOCATION;
+  try {
+    return window.localStorage.getItem(SHOW_PROPERTY_LOCATION_KEY) !== "false";
+  } catch {
+    return DEFAULT_SHOW_PROPERTY_LOCATION;
+  }
+}
+
+export function writeShowPropertyLocation(value: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SHOW_PROPERTY_LOCATION_KEY, String(value));
+  } catch {
+    // Storage can be unavailable; the preference still works for this session.
+  }
+}
 
 export const DASHBOARD_COLUMN_KEYS = DASHBOARD_COLUMNS.map((column) => column.key);
 
@@ -53,13 +77,35 @@ function viewStorageKey(view: DashboardViewKey) {
   return `stays.dashboard.view.${view}.v1`;
 }
 
-/** Read a tab's saved column/density preference, tolerating old or corrupt values. */
+/** Normalise a saved order: known keys only, no duplicates, with missing keys appended. */
+export function normalizeColumnOrder<K extends string>(order: unknown, allowedColumns: readonly K[]): K[] {
+  const allowed = new Set(allowedColumns);
+  const seen = new Set<K>();
+  const next: K[] = [];
+  if (Array.isArray(order)) {
+    for (const key of order) {
+      if (typeof key !== "string" || !allowed.has(key as K) || seen.has(key as K)) continue;
+      seen.add(key as K);
+      next.push(key as K);
+    }
+  }
+  for (const key of allowedColumns) {
+    if (!seen.has(key)) next.push(key);
+  }
+  return next;
+}
+
+/** Read a tab's saved column/density/order preference, tolerating old or corrupt values. */
 export function readDashboardView<K extends string>(
   view: DashboardViewKey,
   allowedColumns: readonly K[],
   defaultDensity: DashboardDensity = "comfortable",
 ): DashboardViewPrefs<K> {
-  const fallback: DashboardViewPrefs<K> = { hiddenColumns: [], density: defaultDensity };
+  const fallback: DashboardViewPrefs<K> = {
+    hiddenColumns: [],
+    density: defaultDensity,
+    columnOrder: normalizeColumnOrder([], allowedColumns),
+  };
   if (typeof window === "undefined") return fallback;
   try {
     const raw = window.localStorage.getItem(viewStorageKey(view));
@@ -77,6 +123,7 @@ export function readDashboardView<K extends string>(
           : parsed?.density === "comfortable"
             ? "comfortable"
             : defaultDensity,
+      columnOrder: normalizeColumnOrder(parsed?.columnOrder, allowedColumns),
     };
   } catch {
     return fallback;
@@ -195,7 +242,9 @@ export function toCsv(header: string[], rows: Array<Array<string | number>>): st
 
 /** Filtered rows → CSV text, using the columns the user can currently see. */
 export function dashboardCsv(rows: DashboardPropertyRow[], visibleColumns: DashboardColumnKey[]): string {
-  const columns = DASHBOARD_COLUMNS.filter((column) => visibleColumns.includes(column.key));
+  const columns = visibleColumns
+    .map((key) => DASHBOARD_COLUMNS.find((column) => column.key === key))
+    .filter((column): column is (typeof DASHBOARD_COLUMNS)[number] => Boolean(column));
   return toCsv(
     columns.map((column) => column.label),
     rows.map((row) => columns.map((column) => csvValue(row, column.key))),

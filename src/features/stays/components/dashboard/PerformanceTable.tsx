@@ -68,11 +68,21 @@ function TrackingHeader({ label }: { label: string }) {
   );
 }
 
-function PhoneCard({ row, currency, canOpen }: { row: DashboardPerformanceProperty; currency: string; canOpen: boolean }) {
+function PhoneCard({
+  row,
+  currency,
+  canOpen,
+  showPropertyLocation,
+}: {
+  row: DashboardPerformanceProperty;
+  currency: string;
+  canOpen: boolean;
+  showPropertyLocation: boolean;
+}) {
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <DashboardPropertyIdentity row={row} canOpen={canOpen} />
+        <DashboardPropertyIdentity row={row} canOpen={canOpen} showLocation={showPropertyLocation} />
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-hairline pt-3 text-sm">
         <div>
@@ -119,18 +129,24 @@ function PhoneCard({ row, currency, canOpen }: { row: DashboardPerformanceProper
 export default function PerformanceTable({
   rows,
   hiddenColumns,
+  columnOrder,
   density,
   currency,
   canOpenProperty,
+  showPropertyLocation,
 }: {
   rows: DashboardPerformanceProperty[];
   hiddenColumns: PerformanceColumnKey[];
+  columnOrder: PerformanceColumnKey[];
   density: DashboardDensity;
   currency: string;
   canOpenProperty: boolean;
+  showPropertyLocation: boolean;
 }) {
   const cellByKey: Record<PerformanceColumnKey, DataColumn<DashboardPerformanceProperty>["cell"]> = {
-    property: (row) => <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} />,
+    property: (row) => (
+      <DashboardPropertyIdentity row={row} canOpen={canOpenProperty} showLocation={showPropertyLocation} />
+    ),
     bookedAvgDailyRate: (row) => <Money amount={row.bookedAvgDailyRate} currency={currency} />,
     stayedAvgDailyRate: (row) => <Money amount={row.stayedAvgDailyRate} currency={currency} />,
     cancellationRate: (row) => <span className="figures tabular-nums">{formatPercent(row.cancellationRate)}</span>,
@@ -147,15 +163,19 @@ export default function PerformanceTable({
     conversionRate: <TrackingHeader label="Conversion (30 days)" />,
   };
 
-  const columns: DataColumn<DashboardPerformanceProperty>[] = PERFORMANCE_COLUMNS.filter(
-    (column) => !hiddenColumns.includes(column.key),
-  ).map((column) => ({
-    key: column.key,
-    header: headerByKey[column.key] ?? column.label,
-    cell: cellByKey[column.key],
-    sortable: column.key === "property",
-    sortValue: column.key === "property" ? (row) => row.name : undefined,
-  }));
+  const columns: DataColumn<DashboardPerformanceProperty>[] = columnOrder
+    .map((key) => PERFORMANCE_COLUMNS.find((column) => column.key === key))
+    .filter(
+      (column): column is (typeof PERFORMANCE_COLUMNS)[number] =>
+        Boolean(column) && !hiddenColumns.includes(column!.key),
+    )
+    .map((column) => ({
+      key: column.key,
+      header: headerByKey[column.key] ?? column.label,
+      cell: cellByKey[column.key],
+      sortable: column.key === "property",
+      sortValue: column.key === "property" ? (row) => row.name : undefined,
+    }));
 
   return (
     <DataTable
@@ -164,7 +184,14 @@ export default function PerformanceTable({
       rows={rows}
       density={density}
       getRowKey={(row) => row.id}
-      renderCard={(row) => <PhoneCard row={row} currency={currency} canOpen={canOpenProperty} />}
+      renderCard={(row) => (
+        <PhoneCard
+          row={row}
+          currency={currency}
+          canOpen={canOpenProperty}
+          showPropertyLocation={showPropertyLocation}
+        />
+      )}
       empty={
         <EmptyState
           compact

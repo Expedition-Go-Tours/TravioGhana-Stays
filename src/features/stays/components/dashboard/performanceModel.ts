@@ -133,7 +133,9 @@ export function performanceCsv(
   visibleColumns: PerformanceColumnKey[],
   _currency?: string,
 ): string {
-  const columns = PERFORMANCE_COLUMNS.filter((column) => visibleColumns.includes(column.key));
+  const columns = visibleColumns
+    .map((key) => PERFORMANCE_COLUMNS.find((column) => column.key === key))
+    .filter((column): column is (typeof PERFORMANCE_COLUMNS)[number] => Boolean(column));
   return toCsv(
     columns.map((column) => column.label),
     rows.map((row) => columns.map((column) => performanceValue(row, column.key))),
