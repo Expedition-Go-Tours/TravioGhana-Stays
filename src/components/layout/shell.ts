@@ -28,8 +28,8 @@ export const NAV_WIDTH_CLASSES = {
 /** Horizontal page gutter, shared by the header and every page. */
 export const SHELL_GUTTER = "px-4 lg:px-6";
 
-/** One content measure for the whole dashboard. */
-export const SHELL_MEASURE = "w-full max-w-[1440px]";
+/** One centred content measure for the header and every page. */
+export const SHELL_MEASURE = "mx-auto w-full max-w-[1440px]";
 
 /** Vertical rhythm for a scrolling page. */
 export const SHELL_PADDING_Y = "pt-5 pb-12 md:pt-7";

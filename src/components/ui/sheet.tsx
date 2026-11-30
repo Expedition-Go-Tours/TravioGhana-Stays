@@ -93,8 +93,10 @@ export const SheetContent = forwardRef<ElementRef<typeof DialogPrimitive.Content
             </div>
           )}
           <div
+            tabIndex={0}
             className={cn(
               "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               !footer && "pb-[max(1.25rem,env(safe-area-inset-bottom))]",
               bodyClassName,
             )}

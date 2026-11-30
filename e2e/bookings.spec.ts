@@ -12,11 +12,11 @@ const width = (page: Page) => page.viewportSize()?.width ?? 1440;
 async function ready(page: Page, path = '/stays/bookings') {
   await page.goto(path);
   await expect(page.getByRole('heading', { level: 1, name: 'Reservations' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /^All\s*11$/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^All\s*14$/ })).toBeVisible();
 }
 
 const bookingRow = (page: Page) => page.getByRole(width(page) >= 768 ? 'row' : 'listitem', {
-  name: 'Open reservation TG-S-20494 for Kwame Agyeman',
+  name: 'Open reservation TRS-739182-002 for Kwame Agyeman',
 });
 
 /** Open a DatePicker in `scope` and click the target day. */
@@ -61,8 +61,8 @@ test('confirming a booking updates its status and the New tab count', async ({ p
   await panel.getByRole('button', { name: 'Confirm reservation' }).click();
   await expect(panel.getByRole('button', { name: 'Check in guest' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('tab', { name: /^New\s*1$/ })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /^Confirmed\s*5$/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^New\s*2$/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^Confirmed\s*6$/ })).toBeVisible();
 });
 
 test('filters apply from the sheet and show as removable chips', async ({ page }) => {
@@ -72,9 +72,9 @@ test('filters apply from the sheet and show as removable chips', async ({ page }
   // Sarah (Oct 4) and Kwame (Oct 10) have fixed seed dates; others move with today.
   await pickDate(page, sheet, 'From', '2026-10-04');
   await pickDate(page, sheet, 'To', '2026-10-10');
-  await sheet.getByRole('button', { name: 'Show 2 reservations' }).click();
+  await sheet.getByRole('button', { name: 'Show 3 reservations' }).click();
   await expect(sheet).toBeHidden();
-  await expect(page.getByText(/^2 reservations/)).toBeVisible();
+  await expect(page.getByText(/^3 reservations/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Remove filter: Check-in from/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

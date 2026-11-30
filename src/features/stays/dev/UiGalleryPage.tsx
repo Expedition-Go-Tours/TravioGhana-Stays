@@ -60,9 +60,9 @@ const TONES: Tone[] = ["brand", "success", "warning", "danger", "info", "neutral
 
 type SampleRow = { id: string; guest: string; stay: string; nights: number; amount: number; status: string };
 const TABLE_ROWS: SampleRow[] = [
-  { id: "TG-S-20493", guest: "Sarah Johnson", stay: "4–8 Oct", nights: 4, amount: 3000, status: "Confirmed" },
-  { id: "TG-S-20494", guest: "Kwame Agyeman", stay: "10–12 Oct", nights: 2, amount: 1700, status: "New" },
-  { id: "TG-S-20496", guest: "Emily Carter", stay: "2–5 Nov", nights: 3, amount: 1400, status: "Cancelled" },
+  { id: "TRS-582104-001", guest: "Sarah Johnson", stay: "4–8 Oct", nights: 4, amount: 3000, status: "Confirmed" },
+  { id: "TRS-739182-002", guest: "Kwame Agyeman", stay: "10–12 Oct", nights: 2, amount: 1700, status: "New" },
+  { id: "TRS-628340-004", guest: "Emily Carter", stay: "2–5 Nov", nights: 3, amount: 1400, status: "Cancelled" },
 ];
 const TABLE_COLUMNS: DataColumn<SampleRow>[] = [
   {
@@ -227,7 +227,7 @@ export default function UiGalleryPage() {
               <Button>Open sheet</Button>
             </SheetTrigger>
             <SheetContent
-              title="Booking TG-S-20493"
+              title="Booking TRS-582104-001"
               description="Sarah Johnson · 4 nights"
               footer={
                 <>

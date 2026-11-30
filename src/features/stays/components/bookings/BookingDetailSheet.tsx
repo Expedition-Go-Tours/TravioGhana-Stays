@@ -3,8 +3,9 @@ import { Badge, Button, ConfirmDialog, EmptyState, Money, Sheet, SheetContent, S
 import Skeleton from "@/components/shared/Skeleton";
 import { EnvelopeSimple, Phone, Ticket } from "@/features/stays/icons";
 import type { BookingListItem, CurrencyCode } from "@/types/stays";
+import { bookingReference } from "../../utils/reservationReference";
 import { formatStayDate, formatStayRange, nightsBetween, nightsLabel } from "../../utils/stayDates";
-import { actionsFor, type BookingAction } from "./bookingList";
+import { actionsFor, bookingBookedAt, bookingFinancials, type BookingAction } from "./bookingList";
 
 type Props = {
   /** The id from `?bookingId=`; the sheet is open while it is set. */
@@ -68,6 +69,9 @@ export function BookingDetailSheet({ bookingId, booking, loading, currency, onCl
 
   const nights = booking ? nightsLabel(nightsBetween(booking.from, booking.to)) : null;
   const guests = booking ? Number(booking.guests) || 1 : 0;
+  const rooms = booking ? Math.max(1, Number(booking.rooms) || 1) : 1;
+  const money = bookingFinancials(booking ?? { amount: 0, from: "", to: "" });
+  const bookedAt = booking ? bookingBookedAt(booking) : null;
   const stopped = booking?.status === "Cancelled" || booking?.status === "No-show";
 
   return (
@@ -75,7 +79,7 @@ export function BookingDetailSheet({ bookingId, booking, loading, currency, onCl
       <Sheet open={Boolean(bookingId)} onOpenChange={(open) => !open && onClose()}>
         <SheetContent
           title={booking ? booking.guest : "Reservation"}
-          description={booking ? `Reservation ${booking.id}` : bookingId ? `Reservation ${bookingId}` : undefined}
+          description={booking ? `Reservation ${bookingReference(booking)}` : bookingId ? `Reservation ${bookingId}` : undefined}
           footer={
             actions.length > 0 ? (
               <div className="flex w-full flex-wrap-reverse items-center justify-between gap-2">
@@ -129,19 +133,32 @@ export function BookingDetailSheet({ bookingId, booking, loading, currency, onCl
                 <StatusBadge domain="booking" status={booking.status} size="md" />
               </div>
 
-              <Section title="Stay">
+              <Section title="Reservation">
                 <dl>
-                  <Row label="Check-in">{formatStayDate(booking.from)}</Row>
-                  <Row label="Check-out">{formatStayDate(booking.to)}</Row>
-                  {nights && <Row label="Length">{nights}</Row>}
-                  <Row label="Guests">{guests === 1 ? "1 guest" : `${guests} guests`}</Row>
+                  <Row label="Reservation number">
+                    <span className="font-mono">{bookingReference(booking)}</span>
+                  </Row>
+                  <Row label="Booked on">{bookedAt ? formatStayDate(bookedAt) : "—"}</Row>
+                  <Row label="Guest">{booking.guest}</Row>
                 </dl>
               </Section>
 
               <Section title="Property">
                 <dl>
                   <Row label="Property">{booking.propertyName || "—"}</Row>
-                  <Row label="Room">{booking.room || "—"}</Row>
+                  <Row label="Location">{booking.location || "—"}</Row>
+                  <Row label="Rooms">
+                    {rooms} × {booking.room || "Room"}
+                  </Row>
+                </dl>
+              </Section>
+
+              <Section title="Stay">
+                <dl>
+                  <Row label="Check-in">{formatStayDate(booking.from)}</Row>
+                  <Row label="Check-out">{formatStayDate(booking.to)}</Row>
+                  {nights && <Row label="Length">{nights}</Row>}
+                  <Row label="Guests">{guests === 1 ? "1 guest" : `${guests} guests`}</Row>
                 </dl>
               </Section>
 
@@ -172,8 +189,24 @@ export function BookingDetailSheet({ bookingId, booking, loading, currency, onCl
 
               <Section title="Payment">
                 <dl>
-                  <Row label="Reservation total">
-                    <Money amount={booking.amount} currency={booking.currency ?? currency} className="text-base font-bold" />
+                  <Row label="Price">
+                    <Money amount={money.price} currency={booking.currency ?? currency} className="text-base font-bold" />
+                    {money.nightly != null && nights && (
+                      <span className="block text-caption font-normal text-muted">
+                        <Money amount={money.nightly} currency={booking.currency ?? currency} /> per night × {nights}
+                      </span>
+                    )}
+                  </Row>
+                  <Row label={`Commission (${money.commissionRate}%)`}>
+                    <Money amount={money.commission} currency={booking.currency ?? currency} />
+                  </Row>
+                  <Row label="Total payment">
+                    <Money
+                      amount={money.totalPayment}
+                      currency={booking.currency ?? currency}
+                      className="text-base font-bold"
+                    />
+                    <span className="block text-caption font-normal text-muted">What you receive</span>
                   </Row>
                   {booking.refundAmount != null && (
                     <Row label="Refunded">
@@ -182,7 +215,9 @@ export function BookingDetailSheet({ bookingId, booking, loading, currency, onCl
                   )}
                 </dl>
                 <p className="mt-2 text-caption text-muted">
-                  {stopped ? "This stay will not be paid out." : "Collected by TravioGhana and paid out after the stay."}
+                  {stopped
+                    ? "This stay will not be paid out."
+                    : `Total payment is what you receive after TravioGhana's ${money.commissionRate}% commission.`}
                 </p>
               </Section>
 

@@ -43,7 +43,7 @@ describe("StaysCancellationPage — experiences-parity cancellation page", () =>
     expect(screen.getByText(/No-show rate/)).toBeTruthy();
 
     // Records table.
-    expect(await screen.findByText("TG-S-20496")).toBeTruthy();
+    expect(await screen.findByText("TRS-628340-004")).toBeTruthy();
     expect(screen.getAllByText("Property unavailable").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Most common reason/)).toBeTruthy();
     expect(screen.getAllByText("$1,400.00").length).toBeGreaterThanOrEqual(2);
@@ -55,35 +55,35 @@ describe("StaysCancellationPage — experiences-parity cancellation page", () =>
   it("re-filters the records when the period changes", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("TG-S-20498");
+    await screen.findByText("TRS-407218-006");
 
     await user.click(screen.getByRole("button", { name: "30 days" }));
 
     await waitFor(() => {
       expect(screen.getByText("Your rate")).toBeTruthy();
-      expect(screen.getByText("TG-S-20496")).toBeTruthy();
-      expect(screen.queryByText("TG-S-20498")).toBeNull();
+      expect(screen.getByText("TRS-628340-004")).toBeTruthy();
+      expect(screen.queryByText("TRS-407218-006")).toBeNull();
     });
   });
 
   it("sorts the records by booking value", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("TG-S-20496");
+    await screen.findByText("TRS-628340-004");
 
     await user.click(screen.getByText("Booking Value"));
 
     const table = screen.getByRole("table");
     await waitFor(() => {
       const firstRow = within(table).getAllByRole("row")[1];
-      expect(firstRow).toHaveTextContent("TG-S-20503");
+      expect(firstRow).toHaveTextContent("TRS-571904-011");
     });
   });
 
   it("opens the details modal with the summary strip", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("TG-S-20496");
+    await screen.findByText("TRS-628340-004");
 
     await user.click(screen.getByRole("button", { name: "View details" }));
 

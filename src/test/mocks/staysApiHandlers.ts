@@ -112,7 +112,7 @@ export function staysApiHandlers() {
             status: 'SUBMITTED',
             createdAt: '2026-10-01T10:00:00.000Z',
             booking: {
-              bookingNumber: 'TG-S-20493',
+              bookingNumber: 'TRS-582104-001',
               grossAmount: '3000.00',
               currency: 'USD',
               customer: { name: 'Sarah Johnson', email: 'sarah.johnson@example.com' },

@@ -313,4 +313,18 @@ describe("Child rates", () => {
     expect(screen.getByText(/without gaps or overlaps/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
+
+  it("labels the value field as Percentage for percentage child rates", async () => {
+    const user = userEvent.setup();
+    renderPage("child-rates");
+
+    await user.click(await screen.findByRole("button", { name: "Edit age groups and rates" }));
+    expect(screen.getByLabelText("Children amount")).toBeTruthy();
+
+    await user.click(screen.getByRole("combobox", { name: "Children rate" }));
+    await user.click(await screen.findByRole("option", { name: "Percentage" }));
+
+    expect(screen.getByLabelText("Children percentage")).toBeTruthy();
+    expect(screen.queryByLabelText("Children amount")).toBeNull();
+  });
 });

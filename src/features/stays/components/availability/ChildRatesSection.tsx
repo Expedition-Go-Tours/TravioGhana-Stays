@@ -188,6 +188,7 @@ function ChildGroupRateRow({
   onDelete: () => void;
   canDelete: boolean;
 }) {
+  const valueLabel = group.rateType === "percentage" ? "Percentage" : "Amount";
   return (
     <div className="grid gap-4 border-b border-hairline px-4 py-5 last:border-b-0 lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-start">
       <div>
@@ -231,11 +232,11 @@ function ChildGroupRateRow({
             </Field>
           </div>
           <div className="w-[7.5rem]">
-            <Field label="Amount">
+            <Field label={valueLabel}>
               <Input
                 type="number"
                 min="0"
-                aria-label={`${group.label} amount`}
+                aria-label={`${group.label} ${valueLabel.toLowerCase()}`}
                 value={String(group.value)}
                 disabled={group.rateType === "free"}
                 onChange={(event) => onChange({ value: Math.max(0, Number(event.target.value) || 0) })}

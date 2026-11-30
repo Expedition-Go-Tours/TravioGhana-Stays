@@ -1,5 +1,5 @@
 /**
- * Notifications — the Stays workspace's own inbox. Seeds six events, checks
+ * Notifications — the Stays workspace's own inbox. Seeds nine events, checks
  * the unread roll-up and filters, marks/removes through the mock, and replies
  * to a guest message through the Stays customers API.
  */
@@ -38,8 +38,11 @@ describe("StaysNotificationsPage — the Stays account inbox", () => {
     expect(screen.getByText("Payout processed")).toBeTruthy();
     expect(screen.getByText("New 5-star review")).toBeTruthy();
     expect(screen.getByText("Booking confirmed")).toBeTruthy();
+    expect(screen.getByText("Reservation confirmed")).toBeTruthy();
+    expect(screen.getByText("Guest checked in")).toBeTruthy();
+    expect(screen.getByText("New reservation request")).toBeTruthy();
     expect(screen.getByText("Listing submitted for review")).toBeTruthy();
-    expect(screen.getByText("You have 3 unread notifications")).toBeTruthy();
+    expect(screen.getByText("You have 4 unread notifications")).toBeTruthy();
     // The listing event uses the Stays "Property" label, not "Product".
     expect(screen.getByText("Property")).toBeTruthy();
   });
@@ -73,7 +76,10 @@ describe("StaysNotificationsPage — the Stays account inbox", () => {
     });
     expect(screen.getByText("New message from Sarah Johnson")).toBeTruthy();
     expect(screen.getByText("Payout processed")).toBeTruthy();
+    expect(screen.getByText("New reservation request")).toBeTruthy();
     expect(screen.queryByText("New 5-star review")).toBeNull();
+    expect(screen.queryByText("Reservation confirmed")).toBeNull();
+    expect(screen.queryByText("Guest checked in")).toBeNull();
   });
 
   it("marks one read and deletes another, persisting both", async () => {
@@ -83,7 +89,7 @@ describe("StaysNotificationsPage — the Stays account inbox", () => {
 
     await user.click(screen.getAllByTitle("Mark as read")[0]);
     await waitFor(() => {
-      expect(screen.getByText("You have 2 unread notifications")).toBeTruthy();
+      expect(screen.getByText("You have 3 unread notifications")).toBeTruthy();
     });
 
     await user.click(screen.getAllByTitle("Delete")[0]);
@@ -93,7 +99,7 @@ describe("StaysNotificationsPage — the Stays account inbox", () => {
 
     const stored = await staysMock.listNotifications();
     expect(stored.notifications.some((row) => row.id === "notif-2")).toBe(false);
-    expect(stored.unreadCount).toBe(2);
+    expect(stored.unreadCount).toBe(3);
   });
 
   it("quick-replies to a guest message through the Stays inbox", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HEADER_HEIGHT, NAV_WIDTH_CLASSES, RAIL_WIDTH, SHELL_GUTTER, SIDEBAR_WIDTH } from '../shell';
+import { HEADER_HEIGHT, NAV_WIDTH_CLASSES, RAIL_WIDTH, SHELL_GUTTER, SHELL_MEASURE, SIDEBAR_WIDTH } from '../shell';
 
 /**
  * The alignment contract from shell.ts: PageContainer owns every page's
@@ -40,9 +40,12 @@ describe('shell geometry', () => {
     expect(NAV_WIDTH_CLASSES.collapsed).not.toContain('lg:');
   });
 
-  it('the header and the page container share the gutter', () => {
+  it('the header and the page container share the gutter and measure', () => {
     expect(read('components/layout/Header.tsx')).toContain('SHELL_GUTTER');
+    expect(read('components/layout/Header.tsx')).toContain('SHELL_MEASURE');
     expect(read('components/layout/PageContainer.tsx')).toContain('SHELL_GUTTER');
+    expect(read('components/layout/PageContainer.tsx')).toContain('SHELL_MEASURE');
+    expect(SHELL_MEASURE).toContain('mx-auto');
   });
 
   it('the main area clears the 64px header', () => {

@@ -11,6 +11,8 @@
  * backend owns persistence and this layer is no longer used.
  */
 import { STAYS_BUILDER_STEP_COUNT } from "../config/staysSteps";
+import { STAYS_COMMISSION_RATE } from "../config/constants";
+import { bookingReference, formatReservationReference, nextReservationReference } from "../utils/reservationReference";
 import { computeOfferStatus } from "../utils/offerStatus";
 import { isoDaysBetween, shiftISODays, weekdayOf } from "../utils/dates";
 import { applyCopyAdjustment, copyDatePairs } from "../utils/copyRates";
@@ -20,45 +22,21 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const delay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** Bump when the seed or stored shape changes — old payloads reseed. */
-const STORAGE_VERSION = 9;
+/** Bump when the seed or stored shape changes — version 9 payloads migrate once. */
+const STORAGE_VERSION = 10;
 export const STAYS_MOCK_STORAGE_KEY = "stays-mock-db-v1";
 
-/**
- * Read the persisted dataset, falling back to the reference seed for a
- * missing, corrupt or outdated payload.
- */
-function loadDb() {
-  if (typeof localStorage === "undefined") return clone(seedStays);
-  try {
-    const raw = localStorage.getItem(STAYS_MOCK_STORAGE_KEY);
-    if (!raw) return clone(seedStays);
-    const stored = JSON.parse(raw);
-    if (stored?.version !== STORAGE_VERSION || !stored.db) return clone(seedStays);
-    const data = stored.db;
-    if (!Array.isArray(data.properties) || !Array.isArray(data.bookings)) return clone(seedStays);
-    return data;
-  } catch {
-    return clone(seedStays);
-  }
-}
-
-/**
- * Persist the dataset after every mutation. Photos are data URLs, so a full
- * draft can exceed the ~5MB localStorage quota — fall back to dropping the
- * image payloads before giving up; the fields users care about survive a
- * reload either way.
- */
-function persist() {
+/** Write a dataset under the current storage version, shedding photos if needed. */
+function writeStored(data) {
   if (typeof localStorage === "undefined") return;
   try {
-    localStorage.setItem(STAYS_MOCK_STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, db }));
+    localStorage.setItem(STAYS_MOCK_STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, db: data }));
     return;
   } catch {
     // Most likely QuotaExceededError from photo data URLs.
   }
   try {
-    const light = clone(db);
+    const light = clone(data);
     for (const property of light.properties) {
       property.photos = (property.photos || []).filter(
         (src) => typeof src === "string" && !src.startsWith("data:"),
@@ -70,7 +48,97 @@ function persist() {
   }
 }
 
+/**
+ * Read the persisted dataset, falling back to the reference seed for a
+ * missing, corrupt or outdated payload. Version 9 is migrated once in place so
+ * existing reservations, properties and drafts survive.
+ */
+function loadDb() {
+  if (typeof localStorage === "undefined") return clone(seedStays);
+  try {
+    const raw = localStorage.getItem(STAYS_MOCK_STORAGE_KEY);
+    if (!raw) return clone(seedStays);
+    const stored = JSON.parse(raw);
+    if (!stored?.db) return clone(seedStays);
+    const data = stored.db;
+    if (!Array.isArray(data.properties) || !Array.isArray(data.bookings)) return clone(seedStays);
+
+    if (stored.version === 9) {
+      migrateStoredData(data);
+      writeStored(data);
+      return data;
+    }
+    if (stored.version !== STORAGE_VERSION) return clone(seedStays);
+    return data;
+  } catch {
+    return clone(seedStays);
+  }
+}
+
+/**
+ * Persist the dataset after every mutation. Photos are data URLs, so a full
+ * draft can exceed the ~5MB localStorage quota — writeStored retries without
+ * the image payloads before giving up.
+ */
+function persist() {
+  writeStored(db);
+}
+
 let db = loadDb();
+
+/** Demo rows that older stored datasets gain once, without wiping custom data. */
+const DEMO_BOOKING_IDS = ["TG-S-20601", "TG-S-20602", "TG-S-20603"];
+const DEMO_NOTIFICATION_IDS = ["notif-7", "notif-8", "notif-9"];
+
+/** Assign references to any booking that does not have one yet. */
+function ensureReferences(data) {
+  let changed = false;
+  const seedReferences = new Map(
+    seedStays.bookings.filter((booking) => booking.reference).map((booking) => [booking.id, booking.reference]),
+  );
+
+  data.bookings.forEach((booking, index) => {
+    if (booking.reference) return;
+    const seeded = seedReferences.get(booking.id);
+    booking.reference =
+      seeded ||
+      formatReservationReference(Math.floor(100000 + Math.random() * 900000), index + 1);
+    changed = true;
+  });
+
+  return changed;
+}
+
+/** One-time version 9 → 10 migration: demos, notifications and TRS references. */
+function migrateStoredData(data) {
+  let changed = false;
+  const knownBookings = new Set(data.bookings.map((booking) => booking.id));
+
+  for (const id of DEMO_BOOKING_IDS) {
+    if (knownBookings.has(id)) continue;
+    const demo = seedStays.bookings.find((booking) => booking.id === id);
+    if (!demo) continue;
+    data.bookings.push(clone(demo));
+    knownBookings.add(id);
+    changed = true;
+  }
+
+  data.notifications = Array.isArray(data.notifications) ? data.notifications : [];
+  const knownNotifications = new Set(data.notifications.map((notification) => notification.id));
+  for (const id of DEMO_NOTIFICATION_IDS) {
+    if (knownNotifications.has(id)) continue;
+    const demo = seedStays.notifications.find((notification) => notification.id === id);
+    if (!demo) continue;
+    data.notifications.push(clone(demo));
+    knownNotifications.add(id);
+    changed = true;
+  }
+
+  if (ensureReferences(data)) changed = true;
+  return changed;
+}
+
+if (ensureReferences(db)) persist();
 
 function property(id) {
   const found = db.properties.find((p) => p.id === id);
@@ -481,7 +549,7 @@ function dayOffsetISO(days) {
 
 /** One earnings row per non-cancelled booking, at a 15% commission. */
 function financeEarnings() {
-  const commissionRate = 15;
+  const commissionRate = STAYS_COMMISSION_RATE;
   return db.bookings
     .filter((booking) => booking.status !== "Cancelled" && booking.status !== "No-show")
     .map((booking) => {
@@ -497,7 +565,7 @@ function financeEarnings() {
       return {
         id: `earn-${booking.id}`,
         bookingId: booking.id,
-        bookingNumber: booking.id,
+        bookingNumber: bookingReference(booking),
         travelDate: booking.from,
         stayDate: booking.from,
         paidAt: payoutStatus === "PAID" ? booking.to : null,
@@ -517,6 +585,44 @@ function financeEarnings() {
     });
 }
 
+/** Add an inbox event for a booking action, linked to its reservation panel. */
+function addBookingNotification(booking, type, title, message) {
+  const notification = {
+    id: uid("notif"),
+    type,
+    title,
+    message,
+    data: {
+      bookingId: booking.id,
+      bookingNumber: bookingReference(booking),
+      propertyName: db.properties.find((property) => property.id === booking.propertyId)?.name || "Property",
+    },
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+  db.notifications = [notification, ...(db.notifications || [])];
+  return notification;
+}
+
+/** The notification a status change should produce. */
+function statusNotification(booking, status) {
+  const reference = bookingReference(booking);
+  switch (status) {
+    case "Confirmed":
+      return { type: "BOOKING_CONFIRMED", title: "Booking confirmed", message: `${booking.guest}'s stay (${reference}) is confirmed.` };
+    case "Checked in":
+      return { type: "BOOKING_STATUS_UPDATED", title: "Guest checked in", message: `${booking.guest} checked in for reservation ${reference}.` };
+    case "Completed":
+      return { type: "BOOKING_STATUS_UPDATED", title: "Stay completed", message: `Reservation ${reference} for ${booking.guest} is complete.` };
+    case "Cancelled":
+      return { type: "BOOKING_CANCELLED", title: "Reservation cancelled", message: `Reservation ${reference} for ${booking.guest} was cancelled.` };
+    case "No-show":
+      return { type: "BOOKING_STATUS_UPDATED", title: "Guest marked as no-show", message: `${booking.guest} did not arrive for reservation ${reference}.` };
+    default:
+      return { type: "BOOKING_STATUS_UPDATED", title: "Reservation updated", message: `Reservation ${reference} is now ${status}.` };
+  }
+}
+
 export const staysMock = {
   /** Test hook — restore the reference dataset (and the stored copy). */
   reset() {
@@ -527,6 +633,7 @@ export const staysMock = {
   /** Test hook — simulate a page reload by re-reading persisted state. */
   reload() {
     db = loadDb();
+    if (ensureReferences(db)) persist();
   },
 
   // ── Dashboard ─────────────────────────────────────────────────────────
@@ -911,7 +1018,12 @@ export const staysMock = {
     await delay();
     const booking = db.bookings.find((b) => b.id === id);
     if (!booking) throw new Error("Booking not found");
+    const previous = booking.status;
     booking.status = status;
+    if (previous !== status) {
+      const notification = statusNotification(booking, status);
+      addBookingNotification(booking, notification.type, notification.title, notification.message);
+    }
     persist();
     return clone(booking);
   },
@@ -1035,22 +1147,31 @@ export const staysMock = {
     const total = Number(amount) > 0 ? Number(amount) : Number(room.price || 0) * nights;
     const booking = {
       id: `TG-S-${Date.now().toString().slice(-5)}`,
+      reference: nextReservationReference(db.bookings),
       guest: String(guestName || "Guest").trim() || "Guest",
       guestEmail: guestEmail || "",
       guestPhone: guestPhone || "",
       propertyId,
       room: room.name || "Room",
+      rooms: 1,
       from,
       to,
       amount: total,
       status: "New",
       guests: Number(guests) || 1,
+      createdAt: new Date().toISOString(),
       reason: "",
       note: specialRequests || "",
       refundAmount: null,
       countsTowardRate: false,
     };
     db.bookings.push(booking);
+    addBookingNotification(
+      booking,
+      "BOOKING_CREATED_BY_SUPPLIER",
+      "Reservation created",
+      `Reservation ${bookingReference(booking)} for ${booking.guest} was created.`,
+    );
     persist();
     return clone(booking);
   },
@@ -1591,7 +1712,7 @@ export const staysMock = {
         }),
         reason: booking.reason || "Cancelled",
         note: booking.note || "",
-        bookingReference: booking.id,
+        bookingReference: bookingReference(booking),
         productName:
           db.properties.find((property) => property.id === booking.propertyId)?.name || "Property",
         bookingValue: booking.amount,
@@ -1807,7 +1928,7 @@ export const staysMock = {
         createdAt: booking.from,
         settledAt: null,
         bookingId: booking.id,
-        bookingNumber: booking.id,
+        bookingNumber: bookingReference(booking),
         payoutRequestId: null,
         payoutRequestNumber: null,
       }));
@@ -1846,7 +1967,7 @@ export const staysMock = {
       createdAt: new Date().toISOString(),
       resolvedAt: null,
       bookingId: payload.bookingId,
-      bookingNumber: payload.bookingId,
+      bookingNumber: booking?.reference || payload.bookingId,
       propertyTitle:
         db.properties.find((property) => property.id === booking?.propertyId)?.name ||
         "Property",

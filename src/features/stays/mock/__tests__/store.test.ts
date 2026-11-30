@@ -14,15 +14,15 @@ describe('dashboard aggregates', () => {
   it('reproduces the reference dataset with live operations', async () => {
     const data = await staysMock.getDashboard();
     expect(data.stats).toEqual({
-      upcomingArrivals: 7,
-      newReservations: 2,
+      upcomingArrivals: 10,
+      newReservations: 3,
       liveProperties: 1,
-      grossBookingValue: 10550,
+      grossBookingValue: 15710,
     });
-    expect(data.cancellation).toEqual({ rate: 36.4, cancelled: 4, total: 11 });
+    expect(data.cancellation).toEqual({ rate: 28.6, cancelled: 4, total: 14 });
     expect(data.actionRequired).toEqual({
       messagesAwaitingReply: 4,
-      bookingsToReview: 2,
+      bookingsToReview: 3,
       draftProperties: 0,
     });
     expect(data.happeningToday).toEqual({
@@ -56,9 +56,9 @@ describe('dashboard aggregates', () => {
     });
     expect(data.topProperties[0]).toMatchObject({
       name: 'Akwaaba Coast Hotel',
-      bookings: 10,
+      bookings: 11,
       roomTypes: 1,
-      revenue: 9650,
+      revenue: 11900,
     });
 
     expect(data.performance?.period).toMatchObject({ key: 'month-to-date', label: 'Month-to-date' });
@@ -78,13 +78,13 @@ describe('dashboard aggregates', () => {
       minimumStay: 1,
       localRates: false,
       mobileRates: false,
-      listingScore: 70,
+      listingScore: 88,
     });
     expect(data.settings?.properties[1]).toMatchObject({
       id: 'p2',
       rewardsEligible: false,
       minimumStay: 7,
-      listingScore: 56,
+      listingScore: 74,
     });
   });
 
@@ -251,9 +251,9 @@ describe('availability overrides', () => {
 describe('bookings', () => {
   it('filters by status and joins the property name', async () => {
     const all = await staysMock.listBookings();
-    expect(all).toHaveLength(11);
+    expect(all).toHaveLength(14);
     const newOnly = await staysMock.listBookings({ status: 'New' });
-    expect(newOnly).toHaveLength(2);
+    expect(newOnly).toHaveLength(3);
     expect(newOnly[0].propertyName).toBe('Akwaaba Coast Hotel');
   });
 
@@ -261,7 +261,66 @@ describe('bookings', () => {
     const updated = await staysMock.updateBookingStatus('TG-S-20494', 'Confirmed');
     expect(updated.status).toBe('Confirmed');
     const newOnly = await staysMock.listBookings({ status: 'New' });
-    expect(newOnly.map((booking) => booking.id)).toEqual(['TG-S-20502']);
+    expect(newOnly.map((booking) => booking.id)).toEqual(['TG-S-20502', 'TG-S-20601']);
+
+    const inbox = await staysMock.listNotifications();
+    expect(
+      inbox.notifications.some(
+        (row) =>
+          row.type === 'BOOKING_CONFIRMED' &&
+          row.data.bookingId === 'TG-S-20494' &&
+          row.data.bookingNumber === 'TRS-739182-002',
+      ),
+    ).toBe(true);
+  });
+
+  it('creates a reservation with the next TRS reference and a notification', async () => {
+    const created = await staysMock.createBooking({
+      propertyId: 'p1',
+      roomId: 'r1',
+      guestName: 'Reference Test',
+      checkIn: '2027-02-01',
+      checkOut: '2027-02-03',
+      guests: 1,
+    });
+
+    expect(created.reference).toMatch(/^TRS-\d{6}-015$/);
+    const rows = await staysMock.listBookings();
+    expect(rows.find((booking) => booking.id === created.id)?.reference).toBe(created.reference);
+
+    const inbox = await staysMock.listNotifications();
+    expect(
+      inbox.notifications.some(
+        (row) => row.data.bookingId === created.id && row.data.bookingNumber === created.reference,
+      ),
+    ).toBe(true);
+  });
+
+  it('migrates version 9 storage with demo rows, notifications and references', async () => {
+    const stored = JSON.parse(localStorage.getItem(STAYS_MOCK_STORAGE_KEY) as string);
+    stored.version = 9;
+    stored.db.bookings = stored.db.bookings
+      .filter((booking: { id: string }) => !booking.id.startsWith('TG-S-2060'))
+      .map(({ reference: _reference, ...booking }: { reference?: string }) => booking);
+    stored.db.notifications = stored.db.notifications.filter(
+      (notification: { id: string }) => !['notif-7', 'notif-8', 'notif-9'].includes(notification.id),
+    );
+    localStorage.setItem(STAYS_MOCK_STORAGE_KEY, JSON.stringify(stored));
+
+    staysMock.reload();
+
+    const rows = await staysMock.listBookings();
+    expect(rows).toHaveLength(14);
+    expect(rows.find((booking) => booking.id === 'TG-S-20494')?.reference).toBe('TRS-739182-002');
+    expect(
+      rows.filter((booking) => booking.id.startsWith('TG-S-2060')).map((booking) => booking.reference),
+    ).toEqual(['TRS-842013-012', 'TRS-296748-013', 'TRS-710536-014']);
+
+    const inbox = await staysMock.listNotifications();
+    expect(inbox.notifications.map((notification) => notification.id)).toEqual(
+      expect.arrayContaining(['notif-7', 'notif-8', 'notif-9']),
+    );
+    expect(JSON.parse(localStorage.getItem(STAYS_MOCK_STORAGE_KEY) as string).version).toBe(10);
   });
 });
 

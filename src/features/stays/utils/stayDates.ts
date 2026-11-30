@@ -36,6 +36,14 @@ export function formatStayRange(from: string | null | undefined, to: string | nu
   return formatter.formatRange(start, end);
 }
 
+const compactDate = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+/** "13 Sep 2026"; the raw string when it can't be read. */
+export function formatStayDateCompact(iso: string | null | undefined): string {
+  const date = parseISODate(iso);
+  return date ? compactDate.format(date) : String(iso ?? "") || "—";
+}
+
 const longDate = new Intl.DateTimeFormat(LOCALE, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 /** "Sun, Oct 4, 2026"; the raw string when it can't be read. */

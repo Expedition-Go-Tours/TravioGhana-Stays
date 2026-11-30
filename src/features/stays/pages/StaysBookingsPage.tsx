@@ -16,9 +16,9 @@ import {
   TabsList,
   TabsTrigger,
   TAB_PANEL_TRANSITION,
+  type DataColumn,
 } from "@/components/ui";
 import { Plus, RefreshCw, Search, SlidersHorizontal, Ticket, X } from "@/features/stays/icons";
-import { useBreakpoint } from "@/hooks/useMediaQuery";
 import { useTabParam } from "@/hooks/useTabParam";
 import { getErrorMessage } from "@/lib/errorHandler";
 import { queryStatus } from "@/lib/queryState";
@@ -46,20 +46,32 @@ import {
   type BookingFilters,
   type BookingSort,
 } from "../components/bookings/bookingList";
-import { reservationColumns } from "../components/bookings/reservationColumns";
-import { listStaysBookings, STAYS_KEYS, updateBookingStatus } from "../api";
+import { listProperties, listStaysBookings, STAYS_KEYS, updateBookingStatus } from "../api";
+import { invalidateStaysNotifications } from "../notifications/hooks";
+import { bookingReference } from "../utils/reservationReference";
 import { formatStayDate } from "../utils/stayDates";
 
 /**
  * Reservations: every stay, split into status tabs, with search, property
- * and check-in filters, and a sort. A row opens the reservation in a side panel
+ * and check-in filters, and a sort. A card opens the reservation in a side panel
  * (a bottom sheet on phones) where it can be confirmed, checked in, completed
  * or cancelled. The tab, filters and open reservation live in the URL
  * (`?tab=new&q=sarah&bookingId=TG-S-20493`), so links from the dashboard and
- * notifications land on the right reservation and the back button works.
+ * notifications land on the right reservation and the back button works. The
+ * visible reference is TRS-######-###; the internal id remains the link key.
  */
 
 const PAGE_SIZE = 25;
+
+/** The card list only needs a row key; cards render their own layout. */
+const CARD_COLUMNS: DataColumn<BookingListItem>[] = [{ key: "guest", header: "Guest" }];
+
+/** Demo covers for stored datasets saved before property photos were seeded. */
+const DEMO_PROPERTY_COVERS: Record<string, string> = {
+  p1: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=320&q=80",
+  p2: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=320&q=80",
+  p3: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=320&q=80",
+};
 
 export default function StaysBookingsPage() {
   const queryClient = useQueryClient();
@@ -76,15 +88,44 @@ export default function StaysBookingsPage() {
   const [draftFilters, setDraftFilters] = useState<BookingFilters>(filters);
   const [createOpen, setCreateOpen] = useState(false);
   const [pending, setPending] = useState<{ id: string; status: string } | null>(null);
-  const roomy = useBreakpoint("xl");
 
   const bookingsQuery = useQuery({
     queryKey: STAYS_KEYS.bookings(),
     queryFn: () => listStaysBookings(),
     staleTime: 20_000,
   });
+  // Location, cover and confirmation style live on the property, not the
+  // booking; the cached catalogue enriches both mock and live rows.
+  const propertiesQuery = useQuery({
+    queryKey: STAYS_KEYS.properties(),
+    queryFn: () => listProperties(),
+    staleTime: 60_000,
+  });
+  const propertyMeta = useMemo(() => {
+    const map = new Map<string, { location: string; photo?: string; instantConfirmation: boolean }>();
+    for (const property of propertiesQuery.data ?? []) {
+      map.set(property.id, {
+        location: [property.city, property.region].filter(Boolean).join(", "),
+        photo: property.photos?.[0],
+        instantConfirmation: property.bookingPreference === "instant",
+      });
+    }
+    return map;
+  }, [propertiesQuery.data]);
   const status = queryStatus(bookingsQuery);
-  const all = useMemo(() => bookingsQuery.data ?? [], [bookingsQuery.data]);
+  const all = useMemo(
+    () =>
+      (bookingsQuery.data ?? []).map((booking) => {
+        const meta = propertyMeta.get(booking.propertyId);
+        return {
+          ...booking,
+          location: booking.location ?? meta?.location,
+          photo: booking.photo ?? meta?.photo ?? DEMO_PROPERTY_COVERS[booking.propertyId],
+          instantConfirmation: booking.instantConfirmation ?? meta?.instantConfirmation ?? false,
+        };
+      }),
+    [bookingsQuery.data, propertyMeta],
+  );
 
   const counts = useMemo(() => tabCounts(all), [all]);
   const inCurrentTab = useMemo(() => all.filter((booking) => inTab(booking, tab)), [all, tab]);
@@ -136,6 +177,7 @@ export default function StaysBookingsPage() {
   const refreshAfterWrite = () => {
     void queryClient.invalidateQueries({ queryKey: ["stays", "bookings"] });
     void queryClient.invalidateQueries({ queryKey: STAYS_KEYS.dashboard });
+    void invalidateStaysNotifications(queryClient);
   };
 
   const statusMutation = useMutation({
@@ -307,12 +349,13 @@ export default function StaysBookingsPage() {
 
           <Card
             padding="none"
-            className="mt-3 min-w-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none"
+            className="mt-3 min-w-0 border-0 bg-transparent shadow-none"
           >
             <DataTable
               className="px-1 max-md:px-0"
               ariaLabel="Reservations"
-              columns={reservationColumns({ roomy, withGuests: true })}
+              columns={CARD_COLUMNS}
+              layout="cards"
               rows={pageRows}
               status={status}
               onRetry={() => void bookingsQuery.refetch()}
@@ -320,8 +363,14 @@ export default function StaysBookingsPage() {
               loadingRows={5}
               empty={empty}
               onRowClick={(booking) => openBooking(booking.id)}
-              rowLabel={(booking) => `Open reservation ${booking.id} for ${booking.guest}`}
-              renderCard={(booking) => <ReservationCard booking={booking} />}
+              rowLabel={(booking) => `Open reservation ${bookingReference(booking)} for ${booking.guest}`}
+              renderCard={(booking) => (
+                <ReservationCard
+                  booking={booking}
+                  expanded={booking.id === bookingId}
+                  onOpen={() => openBooking(booking.id)}
+                />
+              )}
               footer={
                 <Pagination
                   className="px-4 max-md:px-0"

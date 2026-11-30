@@ -5,6 +5,8 @@ import {
   activeFilterCount,
   applyFilters,
   bookedValue,
+  bookingBookedAt,
+  bookingFinancials,
   EMPTY_FILTERS,
   filtersFromParams,
   inTab,
@@ -103,6 +105,36 @@ describe("applyFilters", () => {
 
   it("values only stays that will be paid", () => {
     expect(bookedValue(ROWS)).toBe(4700);
+  });
+});
+
+describe("reservation details", () => {
+  it("derives the 15% commission, supplier payment and nightly price", () => {
+    const row = booking({ amount: 1000, from: "2026-10-01", to: "2026-10-05" });
+    expect(bookingFinancials(row)).toEqual({
+      price: 1000,
+      commissionRate: 15,
+      commission: 150,
+      totalPayment: 850,
+      nightly: 250,
+    });
+  });
+
+  it("uses explicit commission values and handles an unreadable stay", () => {
+    const row = booking({
+      amount: 900,
+      commissionRate: 10,
+      commission: 80,
+      totalPayment: 820,
+      from: "",
+      to: "",
+    });
+    expect(bookingFinancials(row)).toMatchObject({ commissionRate: 10, commission: 80, totalPayment: 820, nightly: null });
+  });
+
+  it("shows when a reservation was booked, falling back to 21 days before check-in", () => {
+    expect(bookingBookedAt(booking({ from: "2026-10-22", createdAt: undefined }))).toBe("2026-10-01");
+    expect(bookingBookedAt(booking({ from: "2026-10-22", createdAt: "2026-09-05T10:00:00.000Z" }))).toBe("2026-09-05");
   });
 });
 

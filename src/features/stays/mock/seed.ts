@@ -118,6 +118,7 @@ function extraProperty(input: {
   price: number;
   shortDescription: string;
   minStay?: number;
+  photo?: string;
 }): Property {
   const room: RoomType = {
     ...akwaabaRoom,
@@ -152,7 +153,7 @@ function extraProperty(input: {
     status: input.status,
     step: 10,
     facilities: ["Air conditioning", "Free WiFi", "Breakfast"],
-    photos: [],
+    photos: input.photo ? [input.photo] : [],
     rooms: [room],
     ratePlans,
     start: "2026-10-01",
@@ -250,7 +251,9 @@ export const seedStays: StaysMockDb = {
       status: "Live",
       step: 10,
       facilities: ["Air conditioning", "Free WiFi", "Flat-screen TV", "Terrace"],
-      photos: [],
+      photos: [
+        "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=320&q=80",
+      ],
       rooms: [akwaabaRoom],
       ratePlans: [defaultRatePlan(akwaabaRoom)],
       start: "2026-10-01",
@@ -321,6 +324,7 @@ export const seedStays: StaysMockDb = {
       price: 480,
       shortDescription: "A quiet garden lodge a short drive from Kumasi's cultural centre.",
       minStay: 7,
+      photo: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=320&q=80",
     }),
     extraProperty({
       id: "p3",
@@ -333,11 +337,13 @@ export const seedStays: StaysMockDb = {
       operating: "Awaiting approval",
       price: 390,
       shortDescription: "A restored heritage guest house near Cape Coast Castle.",
+      photo: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=320&q=80",
     }),
   ],
   bookings: [
     {
       id: "TG-S-20493",
+      reference: "TRS-582104-001",
       guest: "Sarah Johnson",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -349,6 +355,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20494",
+      reference: "TRS-739182-002",
       guest: "Kwame Agyeman",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -360,6 +367,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20495",
+      reference: "TRS-104857-003",
       guest: "Rebecca Smith",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -374,6 +382,7 @@ export const seedStays: StaysMockDb = {
     // guest-requested ones and no-shows do not.
     {
       id: "TG-S-20496",
+      reference: "TRS-628340-004",
       guest: "Emily Carter",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -389,6 +398,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20497",
+      reference: "TRS-915732-005",
       guest: "Daniel Owusu",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -404,6 +414,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20498",
+      reference: "TRS-407218-006",
       guest: "Sophie Turner",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -419,6 +430,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20499",
+      reference: "TRS-836591-007",
       guest: "Mark Addo",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -437,6 +449,7 @@ export const seedStays: StaysMockDb = {
     // recorded today. Dates stay relative so the page never looks stale.
     {
       id: "TG-S-20500",
+      reference: "TRS-152963-008",
       guest: "Abena Mensah",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -449,6 +462,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20501",
+      reference: "TRS-694027-009",
       guest: "Kojo Antwi",
       propertyId: "p2",
       room: "Garden View Room",
@@ -461,6 +475,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20502",
+      reference: "TRS-328475-010",
       guest: "Esi Danso",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -473,6 +488,7 @@ export const seedStays: StaysMockDb = {
     },
     {
       id: "TG-S-20503",
+      reference: "TRS-571904-011",
       guest: "Nana Yaw Owusu",
       propertyId: "p1",
       room: "Deluxe King Room",
@@ -487,6 +503,55 @@ export const seedStays: StaysMockDb = {
       note: "Travel plans changed — full refund issued.",
       refundAmount: 600,
       countsTowardRate: false,
+    },
+    // Permanent demo reservations for reviewing the reservation record: a new
+    // request, a confirmed upcoming stay and a guest currently in house.
+    {
+      id: "TG-S-20601",
+      reference: "TRS-842013-012",
+      guest: "Ama Serwaa",
+      guestEmail: "ama.serwaa@example.com",
+      guestPhone: "+233 24 555 0101",
+      propertyId: "p1",
+      room: "Deluxe King Room",
+      rooms: 1,
+      from: dayOffsetDate(12),
+      to: dayOffsetDate(15),
+      amount: 2250,
+      status: "New",
+      guests: 2,
+      createdAt: dayTimeISO(-2, 9, 15),
+      note: "High floor, late arrival.",
+    },
+    {
+      id: "TG-S-20602",
+      reference: "TRS-296748-013",
+      guest: "Kofi Boateng",
+      guestEmail: "kofi.boateng@example.com",
+      propertyId: "p2",
+      room: "Garden View Room",
+      rooms: 1,
+      from: dayOffsetDate(19),
+      to: dayOffsetDate(21),
+      amount: 960,
+      status: "Confirmed",
+      guests: 1,
+      createdAt: dayTimeISO(-4, 14, 5),
+    },
+    {
+      id: "TG-S-20603",
+      reference: "TRS-710536-014",
+      guest: "Adjoa Nyarko",
+      guestPhone: "+233 20 777 0303",
+      propertyId: "p3",
+      room: "Garden View Room",
+      rooms: 1,
+      from: dayOffsetDate(-2),
+      to: dayOffsetDate(3),
+      amount: 1950,
+      status: "Checked in",
+      guests: 2,
+      createdAt: dayTimeISO(-6, 11, 30),
     },
   ],
   // Chat threads for the Customers page — one per guest, oldest message first
@@ -875,10 +940,10 @@ export const seedStays: StaysMockDb = {
       id: "notif-1",
       type: "BOOKING_AWAITING_CONFIRMATION",
       title: "New booking request",
-      message: "Kwame Agyeman requested 2 nights at Akwaaba Coast Hotel (TG-S-20494).",
+      message: "Kwame Agyeman requested 2 nights at Akwaaba Coast Hotel (TRS-739182-002).",
       data: {
         bookingId: "TG-S-20494",
-        bookingNumber: "TG-S-20494",
+        bookingNumber: "TRS-739182-002",
         propertyName: "Akwaaba Coast Hotel",
       },
       read: false,
@@ -915,7 +980,7 @@ export const seedStays: StaysMockDb = {
       id: "notif-5",
       type: "BOOKING_CONFIRMED",
       title: "Booking confirmed",
-      message: "Rebecca Smith's stay (TG-S-20495) is confirmed.",
+      message: "Rebecca Smith's stay (TRS-104857-003) is confirmed.",
       data: { bookingId: "TG-S-20495" },
       read: true,
       createdAt: dayTimeISO(-3, 14, 30),
@@ -928,6 +993,45 @@ export const seedStays: StaysMockDb = {
       data: { propertyId: "p1" },
       read: true,
       createdAt: dayTimeISO(-5, 10, 0),
+    },
+    {
+      id: "notif-7",
+      type: "BOOKING_AWAITING_CONFIRMATION",
+      title: "New reservation request",
+      message: "Ama Serwaa requested 3 nights at Akwaaba Coast Hotel (TRS-842013-012).",
+      data: {
+        bookingId: "TG-S-20601",
+        bookingNumber: "TRS-842013-012",
+        propertyName: "Akwaaba Coast Hotel",
+      },
+      read: false,
+      createdAt: dayTimeISO(-2, 9, 20),
+    },
+    {
+      id: "notif-8",
+      type: "BOOKING_CONFIRMED",
+      title: "Reservation confirmed",
+      message: "Kofi Boateng's stay (TRS-296748-013) is confirmed.",
+      data: {
+        bookingId: "TG-S-20602",
+        bookingNumber: "TRS-296748-013",
+        propertyName: "Kumasi Gardens Lodge",
+      },
+      read: true,
+      createdAt: dayTimeISO(-4, 14, 10),
+    },
+    {
+      id: "notif-9",
+      type: "BOOKING_STATUS_UPDATED",
+      title: "Guest checked in",
+      message: "Adjoa Nyarko checked in at Cape Coast Heritage Inn (TRS-710536-014).",
+      data: {
+        bookingId: "TG-S-20603",
+        bookingNumber: "TRS-710536-014",
+        propertyName: "Cape Coast Heritage Inn",
+      },
+      read: true,
+      createdAt: dayTimeISO(-2, 15, 0),
     },
   ],
   // Verification — the Stays twin of the supplier verification payload: the
@@ -1131,7 +1235,7 @@ export const seedStays: StaysMockDb = {
         createdAt: dayOffsetISO(-5),
         resolvedAt: null,
         bookingId: "TG-S-20496",
-        bookingNumber: "TG-S-20496",
+        bookingNumber: "TRS-628340-004",
         propertyTitle: "Akwaaba Coast Hotel",
         travelDate: dayOffsetDate(-18),
         grossAmount: 1400,

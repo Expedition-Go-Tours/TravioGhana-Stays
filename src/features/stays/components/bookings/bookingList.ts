@@ -4,6 +4,10 @@
  * and its tests share one definition.
  */
 import type { BookingListItem, BookingStatus } from "@/types/stays";
+import { STAYS_COMMISSION_RATE } from "../../config/constants";
+import { shiftISODays } from "../../utils/dates";
+import { bookingReference } from "../../utils/reservationReference";
+import { nightsBetween } from "../../utils/stayDates";
 
 /* ── Tabs ────────────────────────────────────────────────────────────────── */
 
@@ -101,7 +105,15 @@ export function applyFilters(bookings: BookingListItem[], filters: BookingFilter
     if (filters.from && booking.from < filters.from) return false;
     if (filters.to && booking.from > filters.to) return false;
     if (!query) return true;
-    return [booking.guest, booking.id, booking.propertyName, booking.room, booking.guestEmail]
+    return [
+      booking.guest,
+      booking.id,
+      bookingReference(booking),
+      booking.propertyName,
+      booking.location,
+      booking.room,
+      booking.guestEmail,
+    ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase()
@@ -129,6 +141,65 @@ export function bookedValue(bookings: BookingListItem[]): number {
   return bookings
     .filter((booking) => booking.status !== "Cancelled" && booking.status !== "No-show")
     .reduce((sum, booking) => sum + (Number(booking.amount) || 0), 0);
+}
+
+/* ── Reservation details ─────────────────────────────────────────────────── */
+
+const roundMoney = (value: number) => Math.round(value * 100) / 100;
+
+export type BookingFinancials = {
+  /** Gross stay price the guest pays. */
+  price: number;
+  commissionRate: number;
+  commission: number;
+  /** What the supplier receives after commission. */
+  totalPayment: number;
+  /** Price divided by the number of nights, when the stay is readable. */
+  nightly: number | null;
+};
+
+/**
+ * Booking.com's reservation breakdown: price, commission and the total payment
+ * to the property. Explicit API values win; otherwise the workspace's 15%
+ * rate and the net payout are derived from the price.
+ */
+export function bookingFinancials(
+  booking: Pick<BookingListItem, "amount" | "from" | "to" | "commissionRate" | "commission" | "totalPayment">,
+): BookingFinancials {
+  const price = Math.max(0, Number(booking.amount) || 0);
+  const rawRate = Number(booking.commissionRate ?? STAYS_COMMISSION_RATE);
+  const commissionRate = Number.isFinite(rawRate) && rawRate >= 0 ? rawRate : STAYS_COMMISSION_RATE;
+  const commission =
+    booking.commission != null
+      ? Math.max(0, Number(booking.commission) || 0)
+      : roundMoney((price * commissionRate) / 100);
+  const totalPayment =
+    booking.totalPayment != null
+      ? Number(booking.totalPayment) || 0
+      : roundMoney(price - commission);
+  const nights = nightsBetween(booking.from, booking.to);
+
+  return {
+    price,
+    commissionRate,
+    commission,
+    totalPayment,
+    nightly: nights && nights > 0 ? roundMoney(price / nights) : null,
+  };
+}
+
+/**
+ * The date the reservation was made. Older mock bookings have no `createdAt`;
+ * use the same 21-day lead the dashboard's analytics use so every row has a
+ * sensible booked date.
+ */
+export function bookingBookedAt(booking: Pick<BookingListItem, "createdAt" | "from">): string | null {
+  const created = String(booking.createdAt ?? "").slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(created)) return created;
+
+  const checkIn = String(booking.from ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn)) return null;
+  return shiftISODays(checkIn, -21);
 }
 
 /* ── Status changes ──────────────────────────────────────────────────────── */

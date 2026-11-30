@@ -1,5 +1,8 @@
 import { STAYS_BUILDER_STEP_COUNT } from "./staysSteps";
 
+/** TravioGhana's commission on Stays reservations, in percent. */
+export const STAYS_COMMISSION_RATE = 15;
+
 /**
  * Prototype option lists for the Stays workspace — property types, the nine
  * builder steps and their hints, facilities, Ghana's regions, room kinds and

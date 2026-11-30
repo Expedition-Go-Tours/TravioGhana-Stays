@@ -299,14 +299,24 @@ export type BookingStatus =
 
 export type Booking = {
   id: string;
+  /** Human-readable reservation reference (`TRS-######-###`). */
+  reference?: string;
   guest: string;
   guestEmail?: string;
   guestPhone?: string;
   propertyId: string;
   room: string;
+  /** Number of rooms booked; treated as 1 when absent. */
+  rooms?: number;
   from: ISODate;
   to: ISODate;
   amount: number;
+  /** Commission rate applied to this booking, in percent; defaults to the workspace rate. */
+  commissionRate?: number;
+  /** Commission charged on this booking; derived from the rate when absent. */
+  commission?: number;
+  /** What the supplier receives after commission; derived when absent. */
+  totalPayment?: number;
   /** Absent in the mock (always the workspace default); the live API may send it. */
   currency?: CurrencyCode;
   status: BookingStatus;
@@ -322,7 +332,15 @@ export type Booking = {
   countsTowardRate?: boolean;
 };
 
-export type BookingListItem = Booking & { propertyName: string };
+export type BookingListItem = Booking & {
+  propertyName: string;
+  /** "City, Region" resolved from the property record. */
+  location?: string;
+  /** Property cover image, resolved from the property record. */
+  photo?: string;
+  /** Whether new bookings are confirmed instantly. */
+  instantConfirmation?: boolean;
+};
 
 /* ── Offers ───────────────────────────────────────────────────────────────── */
 
