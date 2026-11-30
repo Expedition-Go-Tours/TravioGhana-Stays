@@ -81,6 +81,7 @@ const search = () => new URLSearchParams(screen.getByTestId("location").textCont
 const rows = () => within(screen.getByRole("list", { name: "Reservations" })).getAllByRole("listitem");
 const row = (id: string, guest: string) => screen.getByRole("listitem", { name: `Open reservation ${id} for ${guest}` });
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
+const details = (guest: string) => screen.getByRole("region", { name: `Reservation details for ${guest}` });
 
 /** Open a DatePicker inside `scope` and click the target day. */
 async function pickDate(
@@ -132,6 +133,39 @@ describe("StaysBookingsPage", () => {
     expect(kwame.textContent).toContain("1 × Deluxe King Room");
     expect(kwame.textContent).toContain("Commission $255.00");
     expect(kwame.textContent).toContain("You receive $1,445.00");
+  });
+
+  it("shows the six reservation summary cards", async () => {
+    renderPage();
+    await waitFor(() => expect(rows()).toHaveLength(14));
+
+    const summary = screen.getByRole("region", { name: "Reservation summary" });
+    const card = (name: string) => within(summary).getByRole("article", { name });
+    expect(card("Total reservations").textContent).toContain("14");
+    expect(card("Pending").textContent).toContain("3");
+    expect(card("Confirmed").textContent).toContain("5");
+    expect(card("Completed").textContent).toContain("0");
+    expect(card("Cancellations").textContent).toContain("5");
+    expect(card("Revenue").textContent).toContain("$15,010.00");
+  });
+
+  it("keeps spaces in the search box and searches across words", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(rows()).toHaveLength(14));
+
+    const input = screen.getByRole("searchbox", { name: "Search reservations" });
+    await user.type(input, "Sarah Johnson");
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()[0].textContent).toContain("Sarah Johnson");
+    expect(input).toHaveValue("Sarah Johnson");
+    expect(search().get("q")).toBe("Sarah Johnson");
+
+    await user.clear(input);
+    await user.type(input, "kwame accra");
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(rows()[0].textContent).toContain("Kwame Agyeman");
+    expect(input).toHaveValue("kwame accra");
   });
 
   it("filters by tab and by search, and keeps both in the URL", async () => {
@@ -233,7 +267,7 @@ describe("StaysBookingsPage", () => {
     await waitFor(() => expect(rows()).toHaveLength(14));
 
     await user.click(row("TRS-739182-002", "Kwame Agyeman"));
-    const panel = screen.getByRole("dialog", { name: "Kwame Agyeman" });
+    const panel = details("Kwame Agyeman");
     expect(search().get("bookingId")).toBe("TG-S-20494");
     expect(within(panel).getByText("Sat, Oct 10, 2026")).toBeTruthy();
     expect(within(panel).getByText("$1,700.00")).toBeTruthy();
@@ -254,7 +288,7 @@ describe("StaysBookingsPage", () => {
     expect(caret).toHaveAttribute("aria-expanded", "false");
     await user.click(caret);
 
-    const panel = await screen.findByRole("dialog", { name: "Kwame Agyeman" });
+    const panel = await screen.findByRole("region", { name: "Reservation details for Kwame Agyeman" });
     expect(caret).toHaveAttribute("aria-expanded", "true");
     expect(within(panel).getByText("Reservation number")).toBeTruthy();
     expect(within(panel).getByText("TRS-739182-002")).toBeTruthy();
@@ -273,7 +307,7 @@ describe("StaysBookingsPage", () => {
   it("asks before cancelling, and keeps the booking if you back out", async () => {
     const user = userEvent.setup();
     renderPage("/stays/bookings?bookingId=TG-S-20493");
-    const panel = await screen.findByRole("dialog", { name: "Sarah Johnson" });
+    const panel = await screen.findByRole("region", { name: "Reservation details for Sarah Johnson" });
 
     await user.click(within(panel).getByRole("button", { name: "Cancel reservation" }));
     let confirm = screen.getByRole("alertdialog", { name: "Cancel this reservation?" });
@@ -282,7 +316,7 @@ describe("StaysBookingsPage", () => {
     await user.click(within(confirm).getByRole("button", { name: "Keep reservation" }));
     expect(updateStatus).not.toHaveBeenCalled();
 
-    await user.click(within(screen.getByRole("dialog", { name: "Sarah Johnson" })).getByRole("button", { name: "Cancel reservation" }));
+    await user.click(within(details("Sarah Johnson")).getByRole("button", { name: "Cancel reservation" }));
     confirm = screen.getByRole("alertdialog", { name: "Cancel this reservation?" });
     await user.click(within(confirm).getByRole("button", { name: "Cancel reservation" }));
 
@@ -290,7 +324,7 @@ describe("StaysBookingsPage", () => {
     expect(updateStatus).toHaveBeenCalledWith("TG-S-20493", "Cancelled");
     expect(toast.success).toHaveBeenCalledWith("Reservation cancelled");
     // A cancelled booking has no further actions.
-    const panelAfter = screen.getByRole("dialog", { name: "Sarah Johnson" });
+    const panelAfter = details("Sarah Johnson");
     await waitFor(() => expect(within(panelAfter).queryByRole("button", { name: /Cancel reservation|Check in/ })).toBeNull());
   });
 
@@ -298,7 +332,7 @@ describe("StaysBookingsPage", () => {
     const user = userEvent.setup();
     updateStatus.mockRejectedValueOnce(new Error("Server unavailable"));
     renderPage("/stays/bookings?bookingId=TG-S-20494");
-    const panel = await screen.findByRole("dialog", { name: "Kwame Agyeman" });
+    const panel = await screen.findByRole("region", { name: "Reservation details for Kwame Agyeman" });
 
     await user.click(within(panel).getByRole("button", { name: "Confirm reservation" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
@@ -308,14 +342,14 @@ describe("StaysBookingsPage", () => {
 
   it("opens straight to a booking from a link, and explains an unknown one", async () => {
     const { unmount } = renderPage("/stays/bookings?bookingId=TG-S-20493");
-    expect(await screen.findByRole("dialog", { name: "Sarah Johnson" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Reservation details for Sarah Johnson" })).toBeTruthy();
     unmount();
 
     const user = userEvent.setup();
     renderPage("/stays/bookings?bookingId=TG-S-00000");
     expect(await screen.findByText("We couldn't find this reservation")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back to reservations" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: /Reservation details/ })).toBeNull());
     expect(search().get("bookingId")).toBeNull();
   });
 
@@ -344,12 +378,12 @@ describe("StaysBookingsPage", () => {
     expect(within(dialog).getByText(/Estimated total · 3 nights/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Create reservation" }));
 
-    expect(await screen.findByRole("dialog", { name: "Ama Mensah" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Reservation details for Ama Mensah" })).toBeTruthy();
     expect(toast.success).toHaveBeenCalledWith("Reservation created for Ama Mensah");
     expect(search().get("bookingId")).toMatch(/^TG-S-\d{5}$/);
-    expect(within(await screen.findByRole("dialog", { name: "Ama Mensah" })).getByText(/^TRS-\d{6}-015$/)).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "Reservation details for Ama Mensah" })).getByText(/^TRS-\d{6}-015$/)).toBeTruthy();
     // The open panel hides the page from assistive tech, hence `hidden`.
-    await waitFor(() => expect(screen.getByRole("tab", { name: /^All\s*15$/, hidden: true })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^All\s*15$/ })).toBeTruthy());
   });
 
   it("paginates once the list passes 25 bookings", async () => {

@@ -4,19 +4,20 @@ import { differenceInCalendarMonths, format, parse, parseISO } from 'date-fns';
 import { expectNoHorizontalOverflow, expectTapTargets } from './helpers';
 
 /**
- * Bookings at each screen size: phones get a card list and bottom sheets,
- * tablets and desktop a table and a side panel. Mock dataset only.
+ * Bookings at each screen size: a card list with inline details instead of a
+ * modal panel. Mock dataset only.
  */
-const width = (page: Page) => page.viewportSize()?.width ?? 1440;
-
 async function ready(page: Page, path = '/stays/bookings') {
   await page.goto(path);
   await expect(page.getByRole('heading', { level: 1, name: 'Reservations' })).toBeVisible();
   await expect(page.getByRole('tab', { name: /^All\s*14$/ })).toBeVisible();
 }
 
-const bookingRow = (page: Page) => page.getByRole(width(page) >= 768 ? 'row' : 'listitem', {
+const bookingRow = (page: Page) => page.getByRole('listitem', {
   name: 'Open reservation TRS-739182-002 for Kwame Agyeman',
+});
+const details = (page: Page, guest: string) => page.getByRole('region', {
+  name: `Reservation details for ${guest}`,
 });
 
 /** Open a DatePicker in `scope` and click the target day. */
@@ -36,31 +37,33 @@ async function pickDate(page: Page, scope: Locator, label: string, iso: string) 
   await expect(page.locator('[role="dialog"][aria-label="Choose date"]')).toHaveCount(0);
 }
 
-test('a row opens the booking panel; Escape closes it and returns focus to the row', async ({ page }) => {
+test('a card expands inline; the caret collapses it again', async ({ page }) => {
   await ready(page);
   const row = bookingRow(page);
   await row.focus();
   await page.keyboard.press('Enter');
 
-  const panel = page.getByRole('dialog', { name: 'Kwame Agyeman' });
+  const panel = details(page, 'Kwame Agyeman');
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/bookingId=TG-S-20494/);
   await expect(panel.getByRole('button', { name: 'Confirm reservation' })).toBeVisible();
-  await expectTapTargets(page, '[role="dialog"]');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectTapTargets(page, 'main');
 
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
+  const caret = page.getByRole('button', { name: 'Show details for Kwame Agyeman' });
+  await expect(caret).toHaveAttribute('aria-expanded', 'true');
+  await caret.click();
+  await expect(panel).toHaveCount(0);
   await expect(page).not.toHaveURL(/bookingId=/);
-  await expect(row).toBeFocused();
+  await expect(caret).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('confirming a booking updates its status and the New tab count', async ({ page }) => {
-  // Opened from a link: the panel is up straight away and hides the page behind it.
+  // Opened from a deep link: the matching card expands inline.
   await page.goto('/stays/bookings?bookingId=TG-S-20494');
-  const panel = page.getByRole('dialog', { name: 'Kwame Agyeman' });
+  const panel = details(page, 'Kwame Agyeman');
   await panel.getByRole('button', { name: 'Confirm reservation' }).click();
   await expect(panel.getByRole('button', { name: 'Check in guest' })).toBeVisible();
-  await page.keyboard.press('Escape');
   await expect(page.getByRole('tab', { name: /^New\s*2$/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: /^Confirmed\s*6$/ })).toBeVisible();
 });
@@ -97,6 +100,7 @@ test('no axe violations on the page or the booking panel', async ({ page }) => {
   expect(await scan('main')).toEqual([]);
 
   await bookingRow(page).click();
-  await expect(page.getByRole('dialog', { name: 'Kwame Agyeman' })).toBeVisible();
-  expect(await scan('[role="dialog"]')).toEqual([]);
+  const panel = details(page, 'Kwame Agyeman');
+  await expect(panel).toBeVisible();
+  expect(await scan('[role="region"]')).toEqual([]);
 });

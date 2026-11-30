@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -25,9 +26,10 @@ import { queryStatus } from "@/lib/queryState";
 import { cn } from "@/lib/utils";
 import type { Booking, BookingListItem } from "@/types/stays";
 import StaysPageHeader from "../components/StaysPageHeader";
-import { BookingDetailSheet } from "../components/bookings/BookingDetailSheet";
 import { BookingFiltersSheet } from "../components/bookings/BookingFiltersSheet";
 import { ReservationCard } from "../components/bookings/BookingParts";
+import { ReservationDetails } from "../components/bookings/ReservationDetails";
+import ReservationKpis from "../components/bookings/ReservationKpis";
 import { CreateBookingDialog } from "../components/bookings/CreateBookingDialog";
 import { StaysSelect } from "../components/StaysForm";
 import {
@@ -76,7 +78,7 @@ const DEMO_PROPERTY_COVERS: Record<string, string> = {
 export default function StaysBookingsPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const [tab, setTabParam] = useTabParam("tab", BOOKING_TAB_VALUES, "all");
+  const [tab] = useTabParam("tab", BOOKING_TAB_VALUES, "all");
   const paramsKey = params.toString();
   // Memoised on the query string so the object is stable between renders.
   const filters = useMemo(() => filtersFromParams(new URLSearchParams(paramsKey)), [paramsKey]);
@@ -137,21 +139,40 @@ export default function StaysBookingsPage() {
   }, [all]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
+  const selectedIndex = bookingId ? rows.findIndex((booking) => booking.id === bookingId) : -1;
+  const selectedPage = selectedIndex >= 0 ? Math.floor(selectedIndex / PAGE_SIZE) + 1 : null;
+  const currentPage = Math.min(selectedPage ?? page, totalPages);
   const pageRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const selected = bookingId ? all.find((booking) => booking.id === bookingId) : undefined;
+  const selectedHidden = Boolean(bookingId && selected && selectedIndex < 0);
   const filterCount = activeFilterCount(filters);
   const filtered = filterCount > 0 || Boolean(filters.query.trim());
 
   /* ── URL state ─────────────────────────────────────────────────────────── */
 
   const setTab = (next: string) => {
-    setTabParam(next as (typeof BOOKING_TAB_VALUES)[number]);
+    setParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === "all") params.delete("tab");
+        else params.set("tab", next);
+        params.delete("bookingId");
+        return params;
+      },
+      { replace: true },
+    );
     setPage(1);
   };
 
   const setFilters = (next: BookingFilters) => {
-    setParams((current) => writeFilters(current, next), { replace: true });
+    setParams(
+      (current) => {
+        const params = writeFilters(current, next);
+        params.delete("bookingId");
+        return params;
+      },
+      { replace: true },
+    );
     setPage(1);
   };
 
@@ -159,6 +180,14 @@ export default function StaysBookingsPage() {
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.set("bookingId", id);
+      return next;
+    });
+
+  const toggleBooking = (id: string) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (next.get("bookingId") === id) next.delete("bookingId");
+      else next.set("bookingId", id);
       return next;
     });
 
@@ -171,6 +200,33 @@ export default function StaysBookingsPage() {
       },
       { replace: true },
     );
+
+  /** Bring a deep-linked reservation back into view without closing it. */
+  const showSelected = () => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        ["tab", "property", "from", "to", "q"].forEach((key) => next.delete(key));
+        return next;
+      },
+      { replace: true },
+    );
+    setPage(1);
+  };
+
+  useEffect(() => {
+    if (!bookingId) return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.querySelector(`[data-reservation-card="${bookingId}"]`);
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      // Keep the page where it is when the card is already comfortably visible.
+      if (rect.top < 88 || rect.top > window.innerHeight - 140) {
+        card.scrollIntoView({ block: "start" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [bookingId, currentPage, tab]);
 
   /* ── Writes ────────────────────────────────────────────────────────────── */
 
@@ -272,14 +328,16 @@ export default function StaysBookingsPage() {
         </TabsList>
 
         <TabsContent value={tab} className={cn("pt-4", TAB_PANEL_TRANSITION)}>
+          <ReservationKpis bookings={all} status={status} />
+
           {/* Toolbar */}
-          <div className="flex items-center gap-2">
+          <div className="mt-4 flex items-center gap-2">
             <label className="min-w-0 flex-1">
               <span className="sr-only">Search reservations</span>
               <Input
                 type="search"
                 value={filters.query}
-                placeholder="Guest, reference or property"
+                placeholder="Guest, reference, property or email"
                 leading={<Search size={18} aria-hidden="true" />}
                 onChange={(event) => setFilters({ ...filters, query: event.target.value })}
               />
@@ -347,6 +405,32 @@ export default function StaysBookingsPage() {
             </p>
           )}
 
+          {/* Unknown deep link: explain inline instead of opening a modal. */}
+          {bookingId && status === "success" && !selected && (
+            <Card className="mt-3">
+              <EmptyState
+                compact
+                icon={<Ticket size={22} />}
+                title="We couldn't find this reservation"
+                description="It may have been removed, or the link is out of date."
+                action={<Button onClick={closeBooking}>Back to reservations</Button>}
+              />
+            </Card>
+          )}
+
+          {/* Deep link hidden by the active tab/filters: offer to reveal it. */}
+          {selectedHidden && (
+            <Card className="mt-3">
+              <EmptyState
+                compact
+                icon={<Ticket size={22} />}
+                title="This reservation is outside the current filters"
+                description="Clear the active tab and filters to show it."
+                action={<Button onClick={showSelected}>Show reservation</Button>}
+              />
+            </Card>
+          )}
+
           <Card
             padding="none"
             className="mt-3 min-w-0 border-0 bg-transparent shadow-none"
@@ -362,15 +446,39 @@ export default function StaysBookingsPage() {
               unavailableFeature="Reservations"
               loadingRows={5}
               empty={empty}
-              onRowClick={(booking) => openBooking(booking.id)}
+              onRowClick={(booking) => toggleBooking(booking.id)}
               rowLabel={(booking) => `Open reservation ${bookingReference(booking)} for ${booking.guest}`}
-              renderCard={(booking) => (
-                <ReservationCard
-                  booking={booking}
-                  expanded={booking.id === bookingId}
-                  onOpen={() => openBooking(booking.id)}
-                />
-              )}
+              renderCard={(booking) => {
+                const expanded = booking.id === bookingId;
+                return (
+                  <div data-reservation-card={booking.id} className="scroll-mt-24">
+                    <ReservationCard
+                      booking={booking}
+                      expanded={expanded}
+                      onToggle={() => toggleBooking(booking.id)}
+                    />
+                    <AnimatePresence initial={false}>
+                      {expanded && (
+                        <motion.div
+                          key={`reservation-details-motion-${booking.id}`}
+                          initial={{ height: 0 }}
+                          animate={{ height: "auto" }}
+                          exit={{ height: 0 }}
+                          transition={{ duration: 0.26, ease: "easeInOut" }}
+                          className="overflow-hidden"
+                        >
+                          <ReservationDetails
+                            id={`reservation-details-${booking.id}`}
+                            booking={booking}
+                            onAction={(row, action) => statusMutation.mutateAsync({ booking: row, action })}
+                            pendingStatus={pending?.id === booking.id ? pending.status : null}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              }}
               footer={
                 <Pagination
                   className="px-4 max-md:px-0"
@@ -378,7 +486,10 @@ export default function StaysBookingsPage() {
                   totalPages={totalPages}
                   totalCount={rows.length}
                   itemLabel="reservations"
-                  onPageChange={setPage}
+                  onPageChange={(next) => {
+                    if (bookingId) closeBooking();
+                    setPage(next);
+                  }}
                 />
               }
             />
@@ -394,15 +505,6 @@ export default function StaysBookingsPage() {
         onApply={setFilters}
         bookings={inCurrentTab}
         properties={properties}
-      />
-
-      <BookingDetailSheet
-        bookingId={bookingId}
-        booking={selected}
-        loading={bookingsQuery.isLoading || (Boolean(bookingId) && !selected && bookingsQuery.isFetching)}
-        onClose={closeBooking}
-        onAction={(booking, action) => statusMutation.mutateAsync({ booking, action })}
-        pendingStatus={pending && pending.id === selected?.id ? pending.status : null}
       />
 
       <CreateBookingDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={handleCreated} />

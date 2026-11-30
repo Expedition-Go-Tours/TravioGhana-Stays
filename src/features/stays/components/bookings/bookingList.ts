@@ -84,7 +84,10 @@ export function filtersFromParams(params: URLSearchParams): BookingFilters {
 export function writeFilters(params: URLSearchParams, filters: BookingFilters): URLSearchParams {
   const next = new URLSearchParams(params);
   const set = (key: string, value: string, empty = "") => (value && value !== empty ? next.set(key, value) : next.delete(key));
-  set("q", filters.query.trim());
+  // Keep the text the user typed, including the trailing space between words:
+  // the search box is controlled by this URL value, so trimming it here would
+  // delete the space as it is typed.
+  set("q", filters.query.trim() ? filters.query.trimStart() : "");
   set("property", filters.propertyId);
   set("from", filters.from);
   set("to", filters.to);
@@ -97,27 +100,52 @@ export function activeFilterCount(filters: BookingFilters): number {
   return [filters.propertyId, filters.from, filters.to].filter(Boolean).length;
 }
 
+/** Case-, accent- and punctuation-insensitive search text. */
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function searchTokens(query: string): string[] {
+  const normalized = normalizeSearchText(query);
+  return normalized ? normalized.split(/\s+/) : [];
+}
+
 export function applyFilters(bookings: BookingListItem[], filters: BookingFilters): BookingListItem[] {
-  const query = filters.query.trim().toLowerCase();
+  const tokens = searchTokens(filters.query);
   const rows = bookings.filter((booking) => {
     if (filters.propertyId && booking.propertyId !== filters.propertyId) return false;
     // Dates are yyyy-MM-dd, so string comparison is date comparison.
     if (filters.from && booking.from < filters.from) return false;
     if (filters.to && booking.from > filters.to) return false;
-    if (!query) return true;
-    return [
-      booking.guest,
-      booking.id,
-      bookingReference(booking),
-      booking.propertyName,
-      booking.location,
-      booking.room,
-      booking.guestEmail,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase()
-      .includes(query);
+    if (!tokens.length) return true;
+
+    const haystack = normalizeSearchText(
+      [
+        booking.guest,
+        booking.id,
+        bookingReference(booking),
+        booking.propertyName,
+        booking.location,
+        booking.room,
+        booking.guestEmail,
+        booking.guestPhone,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+    const compactHaystack = haystack.replace(/\s+/g, "");
+    return tokens.every((token) => {
+      if (haystack.includes(token)) return true;
+      const compactToken = token.replace(/\s+/g, "");
+      // Let TRS-104857-003 be found as trs104857003, without making short
+      // generic fragments match everything.
+      return compactToken.length >= 3 && compactHaystack.includes(compactToken);
+    });
   });
   return sortBookings(rows, filters.sort);
 }

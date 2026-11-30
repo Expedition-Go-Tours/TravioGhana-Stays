@@ -6,6 +6,7 @@ import {
   CheckCircle,
   ChevronDown,
   Lightning,
+  Users,
 } from "@/features/stays/icons";
 import { cn } from "@/lib/utils";
 import type { BookingListItem, CurrencyCode } from "@/types/stays";
@@ -13,47 +14,46 @@ import { bookingBookedAt, bookingFinancials } from "./bookingList";
 import { bookingReference } from "../../utils/reservationReference";
 import { formatStayDateCompact, nightsBetween, nightsLabel } from "../../utils/stayDates";
 
-/** Property cover with a branded fallback when the image is missing or fails. */
+/** Property cover with a branded fallback, stretched to the summary card height. */
 function PropertyThumb({ src, name }: { src?: string; name: string }) {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) {
-    return (
-      <span
-        aria-hidden="true"
-        className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink sm:size-20"
-      >
-        <Buildings size={28} />
-      </span>
-    );
-  }
   return (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className="size-16 shrink-0 rounded-xl object-cover sm:size-20"
-      data-property={name}
-    />
+    <span
+      aria-hidden="true"
+      className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-soft text-brand-ink sm:h-auto sm:min-h-24 sm:w-24 sm:self-stretch"
+    >
+      {!src || failed ? (
+        <Buildings size={30} />
+      ) : (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+          data-property={name}
+        />
+      )}
+    </span>
   );
 }
 
 /**
  * The reservation card: property, guest, dates, reference and payment in one
- * horizontal row. The caret opens the full reservation panel.
+ * horizontal row. The caret expands the full reservation record below it.
  */
 export function ReservationCard({
   booking,
   currency,
   expanded = false,
-  onOpen,
+  onToggle,
 }: {
   booking: BookingListItem;
   currency?: CurrencyCode;
-  /** The reservation is open in the detail panel. */
+  /** The reservation details are expanded below the card. */
   expanded?: boolean;
-  /** Opens the detail panel from the card's caret. */
-  onOpen?: () => void;
+  /** Expands or collapses the inline reservation details. */
+  onToggle?: () => void;
 }) {
   const money = bookingFinancials(booking);
   const nights = nightsBetween(booking.from, booking.to);
@@ -64,25 +64,29 @@ export function ReservationCard({
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-      <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-stretch gap-3 sm:gap-4">
         <PropertyThumb src={booking.photo} name={booking.propertyName} />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-bold text-ink">{booking.propertyName}</h3>
-          <p className="mt-0.5 truncate text-sm text-muted">
-            {booking.guest} · {guests === 1 ? "1 guest" : `${guests} guests`}
-          </p>
-          <p className="mt-1 truncate text-sm text-body">
-            {rooms} × {booking.room || "Room"}
-            {booking.location && <span className="text-muted"> · {booking.location}</span>}
-          </p>
 
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-caption text-muted">
-            <CalendarBlank size={14} aria-hidden="true" className="shrink-0" />
-            <span>{formatStayDateCompact(booking.from)}</span>
-            {nights != null && <span>· {nightsLabel(nights)}</span>}
-            <span className="text-subtle">·</span>
-            <span>Booked {bookedAt ? formatStayDateCompact(bookedAt) : "—"}</span>
-          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
+              <Users size={14} aria-hidden="true" />
+              {booking.guest} · {guests === 1 ? "1 guest" : `${guests} guests`}
+            </span>
+            <span className="whitespace-nowrap text-body">
+              {rooms} × {booking.room || "Room"}
+            </span>
+            {booking.location && <span className="whitespace-nowrap text-muted">{booking.location}</span>}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
+              <CalendarBlank size={14} aria-hidden="true" className="shrink-0" />
+              {formatStayDateCompact(booking.from)}
+              {nights != null && <span>· {nightsLabel(nights)}</span>}
+            </span>
+            <span className="whitespace-nowrap text-caption text-muted">
+              Booked {bookedAt ? formatStayDateCompact(bookedAt) : "—"}
+            </span>
+          </div>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-mono text-caption font-medium text-body">{bookingReference(booking)}</span>
@@ -121,14 +125,15 @@ export function ReservationCard({
           </p>
         </div>
 
-        {onOpen && (
+        {onToggle && (
           <button
             type="button"
             aria-label={`Show details for ${booking.guest}`}
             aria-expanded={expanded}
+            aria-controls={`reservation-details-${booking.id}`}
             onClick={(event) => {
               event.stopPropagation();
-              onOpen();
+              onToggle();
             }}
             className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

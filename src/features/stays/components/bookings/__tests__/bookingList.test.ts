@@ -31,10 +31,10 @@ const booking = (overrides: Partial<BookingListItem>): BookingListItem => ({
 });
 
 const ROWS = [
-  booking({ id: "A", guest: "Sarah Johnson", from: "2026-10-04", amount: 3000, status: "Confirmed" }),
-  booking({ id: "B", guest: "kwame Agyeman", from: "2026-10-10", amount: 1700, status: "New" }),
-  booking({ id: "C", guest: "Emily Carter", from: "2026-11-04", amount: 1400, status: "Cancelled", propertyId: "p2", propertyName: "Labadi Villa" }),
-  booking({ id: "D", guest: "Mark Addo", from: "2026-09-11", amount: 700, status: "No-show" }),
+  booking({ id: "A", reference: "TRS-582104-001", guest: "Sarah Johnson", from: "2026-10-04", amount: 3000, status: "Confirmed" }),
+  booking({ id: "B", reference: "TRS-739182-002", guest: "kwame Agyeman", from: "2026-10-10", amount: 1700, status: "New" }),
+  booking({ id: "C", reference: "TRS-104857-003", guest: "Emily Carter", from: "2026-11-04", amount: 1400, status: "Cancelled", propertyId: "p2", propertyName: "Labadi Villa" }),
+  booking({ id: "D", reference: "TRS-836591-007", guest: "Mark Addo", from: "2026-09-11", amount: 700, status: "No-show" }),
 ];
 
 describe("tabs", () => {
@@ -59,12 +59,15 @@ describe("filters in the URL", () => {
       query: "  emily ",
       to: "2026-11-30",
     });
-    expect(params.toString()).toBe("tab=new&bookingId=A&q=emily&to=2026-11-30");
+    expect(params.get("q")).toBe("emily ");
+    expect(params.get("to")).toBe("2026-11-30");
+    expect(params.get("tab")).toBe("new");
+    expect(params.get("bookingId")).toBe("A");
     expect(writeFilters(params, EMPTY_FILTERS).toString()).toBe("tab=new&bookingId=A");
   });
 
-  it("round-trips", () => {
-    const filters = { query: "addo", propertyId: "p2", from: "2026-09-01", to: "2026-09-30", sort: "amount-desc" as const };
+  it("round-trips, including spaces in the query", () => {
+    const filters = { query: "Sarah Johnson", propertyId: "p2", from: "2026-09-01", to: "2026-09-30", sort: "amount-desc" as const };
     expect(filtersFromParams(writeFilters(new URLSearchParams(), filters))).toEqual(filters);
   });
 
@@ -81,6 +84,15 @@ describe("applyFilters", () => {
     expect(ids("c")).toContain("C");
     expect(ids("labadi")).toEqual(["C"]);
     expect(ids("  ")).toHaveLength(4);
+  });
+
+  it("matches every word across fields, ignoring accents and punctuation", () => {
+    const ids = (query: string) => applyFilters(ROWS, { ...EMPTY_FILTERS, query }).map((row) => row.id);
+    expect(ids("sarah johnson")).toEqual(["A"]);
+    expect(ids("sarah labadi")).toEqual([]);
+    expect(ids("kwamé  agyeman")).toEqual(["B"]);
+    expect(ids("trs-104857-003")).toEqual(["C"]);
+    expect(ids("TRS104857003")).toEqual(["C"]);
   });
 
   it("filters by property and an inclusive check-in range", () => {
