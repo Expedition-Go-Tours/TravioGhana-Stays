@@ -44,3 +44,12 @@ export function deleteStaysNotification(id) {
   if (staysUsesMockData) return staysMock.deleteNotification(id);
   return api.delete(`/stays/supplier/notifications/${id}`, requestConfig);
 }
+
+/** Clear the whole Stays inbox in one request (never touches Experiences). */
+export function deleteAllStaysNotifications() {
+  if (staysUsesMockData) return staysMock.deleteAllNotifications();
+  return api.delete("/stays/supplier/notifications", {
+    ...requestConfig,
+    params: { domain: "stays" },
+  });
+}

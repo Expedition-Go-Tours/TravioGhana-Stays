@@ -1351,6 +1351,13 @@ export const staysMock = {
     return { ok: true };
   },
 
+  async deleteAllNotifications() {
+    await delay();
+    db.notifications = [];
+    persist();
+    return { ok: true };
+  },
+
   // ── Verification ──────────────────────────────────────────────────────
   async getVerification() {
     await delay();

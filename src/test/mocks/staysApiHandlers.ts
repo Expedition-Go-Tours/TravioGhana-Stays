@@ -133,12 +133,16 @@ export function staysApiHandlers() {
     http.get(`${S}/conversations/:id/messages`, async ({ params }) =>
       envelope(await staysMock.listConversationMessages({ conversationId: String(params.id) })),
     ),
+    http.post(`${S}/chat/upload`, async () =>
+      envelope({ url: 'https://img.example/chat-upload.jpg', type: 'image' }),
+    ),
     http.get(`${S}/notifications`, async ({ request }) => {
       if (new URL(request.url).searchParams.get('domain') !== 'stays') {
         return HttpResponse.json({ message: 'domain=stays is required' }, { status: 400 });
       }
       return envelope(await staysMock.listNotifications());
     }),
+    http.delete(`${S}/notifications`, async () => envelope({ deleted: 2 })),
 
     http.get(`${API}/users/me`, async () => envelope({ user: { id: 'u1', ...(await staysMock.getAccount()).user } })),
     http.get(`${SUPPLIER}/settings/business-profile`, async () => envelope((await staysMock.getAccount()).business)),

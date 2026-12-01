@@ -13,6 +13,7 @@
 import api from "@/lib/axios";
 import { staysMock } from "./mock/store";
 import { staysUsesMockData } from "./api";
+import { fetchFinanceSummary, fetchPayoutRequests } from "./financeApi";
 
 const requestConfig = { skipGlobalErrorHandler: true };
 
@@ -158,27 +159,28 @@ export async function fetchPayouts(params = {}) {
       pagination: null,
     };
   }
-  const response = await api.get("/payouts/me", { ...requestConfig, params });
-  const payload = response.data?.data || {};
+  const [requestsPayload, financeSummary] = await Promise.all([
+    fetchPayoutRequests({ limit: params.limit || 10 }),
+    fetchFinanceSummary().catch(() => ({})),
+  ]);
   return {
-    payouts: (payload.payouts || []).map((payout) => ({
-      id: payout.id,
-      amount: Number(payout.amount) || 0,
-      status: payout.status,
-      date: payout.paidAt || payout.processedAt || payout.createdAt,
+    payouts: (requestsPayload.requests || []).map((request) => ({
+      id: request.id,
+      amount: Number(request.amount) || 0,
+      status: request.status,
+      date: request.completedAt || request.createdAt,
       currency: "USD",
-      bookingNumber: payout.booking?.bookingNumber || "—",
-      tour: payout.booking?.property?.name || "—",
-      method: payout.payoutMethod?.type?.replace(/_/g, " ") || payout.paymentMethod || "—",
-      account:
-        payout.payoutMethod?.accountNumber?.slice(-4) ||
-        payout.payoutMethod?.mobileNumber?.slice(-4) ||
-        payout.payoutMethod?.paypalEmail ||
-        "—",
-      reference: payout.reference || "",
+      bookingNumber: request.requestNumber || "Payout request",
+      tour: request.cycleLabel || "",
+      method: request.method || "—",
+      account: "—",
+      reference: request.reference || "",
     })),
-    summary: payload.summary || {},
-    pagination: payload.pagination || null,
+    summary: {
+      totalEarned: financeSummary.paidOut?.total || 0,
+      currency: "USD",
+    },
+    pagination: requestsPayload.pagination || null,
   };
 }
 

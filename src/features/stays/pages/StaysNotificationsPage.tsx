@@ -165,7 +165,7 @@ export default function StaysNotificationsPage() {
   const handleDeleteAll = () => {
     if (notifications.length === 0) return;
     if (confirm("Are you sure you want to clear all notifications?")) {
-      deleteAllNotifications.mutate(notifications.map((notification) => notification.id));
+      deleteAllNotifications.mutate();
     }
   };
 

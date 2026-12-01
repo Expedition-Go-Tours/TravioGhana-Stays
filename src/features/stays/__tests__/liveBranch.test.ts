@@ -115,6 +115,50 @@ describe('live branch', () => {
     expect(domainOf('/stays/notifications')).toBe('stays');
   });
 
+  it('uploads chat images through the canonical Stays path', async () => {
+    const urls: string[] = [];
+    server.events.on('request:start', ({ request }) => urls.push(request.url));
+    try {
+      const file = new File(['image'], 'photo.png', { type: 'image/png' });
+      const result = await m.customers.uploadStaysChatImage(file);
+      expect(result).toMatchObject({ url: 'https://img.example/chat-upload.jpg', type: 'image' });
+    } finally {
+      server.events.removeAllListeners();
+    }
+
+    expect(urls.some((url) => new URL(url).pathname.endsWith('/stays/chat/upload'))).toBe(true);
+    expect(urls.some((url) => new URL(url).pathname.endsWith('/stays/upload'))).toBe(false);
+  });
+
+  it('clears the Stays inbox in one domain-scoped request', async () => {
+    const urls: string[] = [];
+    server.events.on('request:start', ({ request }) => urls.push(request.url));
+    try {
+      await m.notifications.deleteAllStaysNotifications();
+    } finally {
+      server.events.removeAllListeners();
+    }
+
+    const url = urls.map((value) => new URL(value))
+      .find((value) => value.pathname.endsWith('/stays/notifications'));
+    expect(url?.searchParams.get('domain')).toBe('stays');
+  });
+
+  it('loads settings payouts from the Stays ledger', async () => {
+    const urls: string[] = [];
+    server.events.on('request:start', ({ request }) => urls.push(request.url));
+    try {
+      const { payouts } = await m.settings.fetchPayouts({ limit: 10 });
+      expect(payouts.length).toBeGreaterThan(0);
+    } finally {
+      server.events.removeAllListeners();
+    }
+
+    const paths = urls.map((value) => new URL(value).pathname);
+    expect(paths.some((path) => path.endsWith('/stays/finance/payouts/requests'))).toBe(true);
+    expect(paths.some((path) => path.endsWith('/supplier/payouts'))).toBe(false);
+  });
+
   it('settingsApi.ts', async () => {
     expect(await m.settings.fetchCurrentUser()).toMatchObject({ email: 'stays@akwaabacoast.com' });
     expect(await m.settings.fetchBusinessProfile()).toHaveProperty('businessInfo');

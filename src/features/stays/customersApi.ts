@@ -84,6 +84,6 @@ export async function uploadStaysChatImage(file) {
   }
   const form = new FormData();
   form.append("file", file);
-  const res = await api.post(`${BASE}/upload`, form, requestConfig);
+  const res = await api.post(`${BASE}/chat/upload`, form, requestConfig);
   return res.data?.data;
 }

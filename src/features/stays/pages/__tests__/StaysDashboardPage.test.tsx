@@ -398,7 +398,27 @@ describe("StaysDashboardPage — operations homepage", () => {
       }),
     );
     expect(await screen.findByText("Month-to-date · Previous period")).toBeTruthy();
-    expect((await screen.findAllByText(/vs previous/)).length).toBeGreaterThan(0);
+    // Percent deltas only render when the comparison range has a non-zero
+    // baseline. On the first day of a month the previous month-to-date range is
+    // a single day and the seeded dataset may have no activity in it.
+    const comparison = await staysMock.getDashboard({
+      period: "month-to-date",
+      compare: "previous-period",
+    });
+    const previous = comparison.performance?.previous;
+    const hasPreviousBaseline = Boolean(
+      previous &&
+        (previous.bookedAvgDailyRate ||
+          previous.stayedAvgDailyRate ||
+          previous.cancellationRate ||
+          previous.stayedRoomNights ||
+          previous.stayedEarnings ||
+          previous.avgBookingWindow ||
+          previous.avgLengthOfStay),
+    );
+    if (hasPreviousBaseline) {
+      expect((await screen.findAllByText(/vs previous/)).length).toBeGreaterThan(0);
+    }
 
     await pickSelect(user, "Filter by period", "Last 30 days");
     await user.click(screen.getByRole("button", { name: "Show data" }));

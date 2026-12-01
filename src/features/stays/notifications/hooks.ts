@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAuthToken } from "@/stores/authStore";
 import { staysUsesMockData } from "../api";
 import {
+  deleteAllStaysNotifications,
   deleteStaysNotification,
   fetchStaysNotifications,
   markAllStaysNotificationsAsRead,
@@ -77,9 +78,7 @@ export function useDeleteAllStaysNotifications() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (ids) => {
-      await Promise.all(ids.map((id) => deleteStaysNotification(id)));
-    },
+    mutationFn: () => deleteAllStaysNotifications(),
     onSuccess: () => invalidateStaysNotifications(queryClient),
   });
 }
