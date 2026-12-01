@@ -7,8 +7,9 @@
  * DOM (CSS hides one), so the queries use getAll* and pick the first match.
  */
 import { beforeEach, describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 import StaysCustomersPage from "../StaysCustomersPage";
@@ -17,8 +18,10 @@ import { useAuthStore } from "@/stores/authStore";
 
 beforeEach(() => {
   staysMock.reset();
+  // The signed-in supplier id intentionally differs from the participant id
+  // stored on the conversation; customer selection must use roles, not ids.
   useAuthStore.setState({
-    user: { id: "stays-supplier", name: "Akwaaba Coast Hotel", roles: ["supplier"] },
+    user: { id: "user-ama", name: "Ama Boateng", roles: ["supplier"] },
     isAuthenticated: true,
   });
 });
@@ -29,14 +32,17 @@ function LocationProbe() {
 }
 
 function renderPage(initialEntry = "/stays/customers") {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <LocationProbe />
-      <Routes>
-        <Route path="/stays/customers" element={<StaysCustomersPage />} />
-        <Route path="/stays/bookings" element={<div>Bookings</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/stays/customers" element={<StaysCustomersPage />} />
+          <Route path="/stays/bookings" element={<div>Bookings</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -47,6 +53,7 @@ describe("StaysCustomersPage — experiences-parity customers chat", () => {
     expect((await screen.findAllByText("Sarah Johnson")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Kwame Agyeman").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Rebecca Smith").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Akwaaba Coast Hotel/ })).toBeNull();
     expect(screen.getAllByRole("button", { name: "All Messages" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Unread/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Great, please add it to my booking/).length).toBeGreaterThan(0);
@@ -101,7 +108,7 @@ describe("StaysCustomersPage — experiences-parity customers chat", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("opens the customer profile with the guest's bookings", async () => {
+  it("opens the customer details with that guest's reservations", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -112,11 +119,14 @@ describe("StaysCustomersPage — experiences-parity customers chat", () => {
     const [details] = screen.getAllByRole("button", { name: "Details" });
     await user.click(details);
 
-    expect((await screen.findAllByText("Customer Profile")).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText("Bookings")).length).toBeGreaterThan(0);
-    await waitFor(() => {
-      expect(screen.getAllByText("Akwaaba Coast Hotel").length).toBeGreaterThan(0);
-    });
-    expect(screen.getAllByText("Deluxe King Room").length).toBeGreaterThan(0);
+    const panel = await screen.findByRole("complementary", { name: "Customer details" });
+    expect(within(panel).getByText("Sarah Johnson")).toBeTruthy();
+    expect(within(panel).getByText("sarah.johnson@example.com")).toBeTruthy();
+    expect(await within(panel).findByText("TRS-582104-001")).toBeTruthy();
+    expect(within(panel).getAllByText("Deluxe King Room").length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText("$3,000.00").length).toBeGreaterThan(0);
+    expect(
+      within(panel).getByRole("link", { name: /View reservation TRS-582104-001/ }),
+    ).toHaveAttribute("href", "/stays/bookings?bookingId=TG-S-20493");
   });
 });

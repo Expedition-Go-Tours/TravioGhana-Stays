@@ -22,8 +22,8 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const delay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** Bump when the seed or stored shape changes — version 9 payloads migrate once. */
-const STORAGE_VERSION = 10;
+/** Bump when the seed or stored shape changes — version 9/10 payloads migrate once. */
+const STORAGE_VERSION = 11;
 export const STAYS_MOCK_STORAGE_KEY = "stays-mock-db-v1";
 
 /** Write a dataset under the current storage version, shedding photos if needed. */
@@ -50,8 +50,8 @@ function writeStored(data) {
 
 /**
  * Read the persisted dataset, falling back to the reference seed for a
- * missing, corrupt or outdated payload. Version 9 is migrated once in place so
- * existing reservations, properties and drafts survive.
+ * missing, corrupt or outdated payload. Versions 9 and 10 are migrated once in
+ * place so existing reservations, properties and drafts survive.
  */
 function loadDb() {
   if (typeof localStorage === "undefined") return clone(seedStays);
@@ -63,7 +63,7 @@ function loadDb() {
     const data = stored.db;
     if (!Array.isArray(data.properties) || !Array.isArray(data.bookings)) return clone(seedStays);
 
-    if (stored.version === 9) {
+    if (stored.version === 9 || stored.version === 10) {
       migrateStoredData(data);
       writeStored(data);
       return data;
@@ -87,8 +87,8 @@ function persist() {
 let db = loadDb();
 
 /** Demo rows that older stored datasets gain once, without wiping custom data. */
-const DEMO_BOOKING_IDS = ["TG-S-20601", "TG-S-20602", "TG-S-20603"];
-const DEMO_NOTIFICATION_IDS = ["notif-7", "notif-8", "notif-9"];
+const DEMO_BOOKING_IDS = ["TG-S-20601", "TG-S-20602", "TG-S-20603", "TG-S-20604"];
+const DEMO_NOTIFICATION_IDS = ["notif-7", "notif-8", "notif-9", "notif-10"];
 
 /** Assign references to any booking that does not have one yet. */
 function ensureReferences(data) {
@@ -109,7 +109,7 @@ function ensureReferences(data) {
   return changed;
 }
 
-/** One-time version 9 → 10 migration: demos, notifications and TRS references. */
+/** One-time version 9/10 → 11 migration: demos, notifications and TRS references. */
 function migrateStoredData(data) {
   let changed = false;
   const knownBookings = new Set(data.bookings.map((booking) => booking.id));
@@ -1003,9 +1003,30 @@ export const staysMock = {
   },
 
   // ── Bookings ──────────────────────────────────────────────────────────
-  async listBookings({ status = "All" } = {}) {
+  async listBookings({
+    status = "All",
+    propertyId,
+    customerId,
+    guestEmail,
+    guestPhone,
+    guestName,
+  } = {}) {
     await delay();
-    const rows = db.bookings.filter((b) => status === "All" || b.status === status);
+    const email = typeof guestEmail === "string" ? guestEmail.trim().toLowerCase() : "";
+    const phone = typeof guestPhone === "string" ? guestPhone.replace(/\D/g, "") : "";
+    const name = typeof guestName === "string" ? guestName.trim().toLowerCase() : "";
+    const scoped = Boolean(customerId || email || phone || name);
+    const rows = db.bookings.filter((b) => {
+      if (status !== "All" && b.status !== status) return false;
+      if (propertyId && b.propertyId !== propertyId) return false;
+      if (!scoped) return true;
+      return Boolean(
+        (customerId && b.customerId === customerId) ||
+          (email && String(b.guestEmail || "").trim().toLowerCase() === email) ||
+          (phone && String(b.guestPhone || "").replace(/\D/g, "") === phone) ||
+          (name && String(b.guest || "").trim().toLowerCase() === name),
+      );
+    });
     return clone(
       rows.map((b) => ({
         ...b,

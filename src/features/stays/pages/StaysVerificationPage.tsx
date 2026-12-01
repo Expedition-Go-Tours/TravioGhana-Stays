@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Migration marker: ported from JavaScript; props/data shapes are not annotated yet.
 // Remove this directive once the file is typed — `npm run typecheck` then enforces it.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ShieldCheck,
@@ -303,7 +304,11 @@ function DocumentRow({ doc, onReplace }: any) {
   };
 
   return (
-    <div className="group flex flex-wrap items-center gap-4 rounded-xl border border-slate-100 bg-white p-4 transition-colors hover:border-emerald-200">
+    <div
+      id={doc?.id ? `document-${doc.id}` : undefined}
+      data-document-id={doc?.id}
+      className="group flex flex-wrap items-center gap-4 rounded-xl border border-slate-100 bg-white p-4 transition-colors hover:border-emerald-200"
+    >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-slate-400">
         <FileText size={18} />
       </div>
@@ -385,7 +390,11 @@ function EntityDocRow({ requirement, doc, onUpload }: any) {
   };
 
   return (
-    <div className="rounded-lg bg-slate-50 px-2.5 py-1.5">
+    <div
+      id={doc?.id ? `document-${doc.id}` : undefined}
+      data-document-id={doc?.id}
+      className="rounded-lg bg-slate-50 px-2.5 py-1.5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-medium text-slate-600">{requirement.label}</span>
         <span className="inline-flex items-center gap-1.5">
@@ -442,6 +451,8 @@ const emptyDocForm = { type: "", file: null, expiryDate: "" };
 
 export default function StaysVerificationPage() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const focusDocumentId = searchParams.get("documentId");
   const [showDocForm, setShowDocForm] = useState(false);
   const [docForm, setDocForm] = useState(emptyDocForm);
   const [docSaving, setDocSaving] = useState(false);
@@ -543,6 +554,22 @@ export default function StaysVerificationPage() {
 
   const documents = profile?.documents || [];
   const properties = profile?.properties || [];
+
+  useEffect(() => {
+    if (!focusDocumentId || isLoading) return;
+    const target = document.getElementById(`document-${focusDocumentId}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("ring-2", "ring-emerald-300");
+    const timer = window.setTimeout(
+      () => target.classList.remove("ring-2", "ring-emerald-300"),
+      6000,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      target.classList.remove("ring-2", "ring-emerald-300");
+    };
+  }, [focusDocumentId, isLoading, profile?.documents]);
 
   // Checklist built from the operator's requirements, matched to uploaded docs.
   const requirementRows = (requirements?.documents || []).map((requirement) => ({

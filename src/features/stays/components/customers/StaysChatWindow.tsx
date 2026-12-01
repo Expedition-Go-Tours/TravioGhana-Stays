@@ -9,6 +9,7 @@ import { uploadStaysChatImage } from "../../customersApi";
 import { optimizeImage } from "@/lib/image";
 import OptimizedImage from "@/components/shared/OptimizedImage";
 import { CHAT_BG_STYLE } from "../../utils/chatBackground";
+import { customerFromConversation } from "../../utils/customerIdentity";
 import { useAuthStore } from "@/stores/authStore";
 
 function formatDateSeparator(dateStr) {
@@ -61,7 +62,7 @@ const MessageSkeleton = ({ align = "left" }: any) => (
   </div>
 );
 
-export default function StaysChatWindow({ conversation, messages, messageStatuses, onSendMessage, onLoadMore, hasMore, loading, loadingMore, sending, currentUserId, onOpenDetails, showDetailsButton, showBackButton, onBack }: any) {
+export default function StaysChatWindow({ conversation, messages, messageStatuses, onSendMessage, onLoadMore, hasMore, loading, loadingMore, sending, currentUserId, onOpenDetails, showDetailsButton, detailsOpen = false, showBackButton, onBack }: any) {
   const currentUser = useAuthStore((s) => s.user);
   const [input, setInput] = useState("");
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -183,11 +184,7 @@ export default function StaysChatWindow({ conversation, messages, messageStatuse
     };
   }, [conversation?.id]);
 
-  const otherParticipant =
-    conversation?.participants?.find((p) => p.user.roles?.includes("customer"))?.user ||
-    conversation?.participants?.find((p) => (currentUserId ? p.userId !== currentUserId : false))
-      ?.user ||
-    conversation?.participants?.[0]?.user;
+  const otherParticipant = customerFromConversation(conversation, currentUserId);
   const headerName = otherParticipant?.name || otherParticipant?.email || conversation?.title || "Chat";
 
   if (!conversation) {
@@ -232,6 +229,7 @@ export default function StaysChatWindow({ conversation, messages, messageStatuse
         {showDetailsButton && (
           <button
             onClick={onOpenDetails}
+            aria-expanded={Boolean(detailsOpen)}
             className="shrink-0 flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-all"
           >
             Details

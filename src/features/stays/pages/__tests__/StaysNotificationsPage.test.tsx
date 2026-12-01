@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 import StaysNotificationsPage from "../StaysNotificationsPage";
 import { staysMock } from "../../mock/store";
@@ -18,11 +18,17 @@ vi.mock("@/hooks/useTeamRole", () => ({
 
 beforeEach(() => staysMock.reset());
 
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
+        <LocationProbe />
         <StaysNotificationsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -40,6 +46,7 @@ describe("StaysNotificationsPage — the Stays account inbox", () => {
     expect(screen.getByText("Booking confirmed")).toBeTruthy();
     expect(screen.getByText("Reservation confirmed")).toBeTruthy();
     expect(screen.getByText("Guest checked in")).toBeTruthy();
+    expect(screen.getByText("Stay completed")).toBeTruthy();
     expect(screen.getByText("New reservation request")).toBeTruthy();
     expect(screen.getByText("Listing submitted for review")).toBeTruthy();
     expect(screen.getByText("You have 4 unread notifications")).toBeTruthy();
@@ -62,6 +69,23 @@ describe("StaysNotificationsPage — the Stays account inbox", () => {
 
     const propertyLink = screen.getByRole("link", { name: /View Property/i });
     expect(propertyLink.getAttribute("href")).toBe("/stays/properties/p1");
+  });
+
+  it("opens the source when a notification card is clicked", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("New booking request");
+
+    const card = document.querySelector('[data-notification-card="notif-4"]');
+    expect(card).toBeTruthy();
+    if (!card) return;
+    await user.click(card);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe(
+        "/stays/reviews?reviewId=v1",
+      ),
+    );
   });
 
   it("filters to unread notifications", async () => {

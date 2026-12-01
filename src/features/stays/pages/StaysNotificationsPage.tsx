@@ -134,6 +134,7 @@ function ReplyBar({ notification }: any) {
 export default function StaysNotificationsPage() {
   const [filter, setFilter] = useState("all");
   const [replyingId, setReplyingId] = useState(null);
+  const navigate = useNavigate();
 
   const { data, isLoading, isError, refetch, isFetching } = useStaysNotifications({
     limit: 50,
@@ -167,6 +168,12 @@ export default function StaysNotificationsPage() {
     if (confirm("Are you sure you want to clear all notifications?")) {
       deleteAllNotifications.mutate();
     }
+  };
+
+  const openNotification = (notification) => {
+    if (!notification.action) return;
+    if (!notification.read) handleMarkAsRead(notification.id);
+    navigate(notification.action);
   };
 
   const isMutating =
@@ -306,7 +313,11 @@ export default function StaysNotificationsPage() {
                       initial={{ opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.2 }}
+                      onClick={() => openNotification(notification)}
+                      data-notification-card={notification.id}
                       className={`group relative border rounded-xl transition-all ${
+                        notification.action ? "cursor-pointer" : ""
+                      } ${
                         isUnread
                           ? "bg-linear-to-r from-emerald-50/50 via-white to-white border-emerald-200/60 shadow-sm shadow-emerald-100/30"
                           : "bg-white border-slate-100 hover:border-emerald-200 hover:shadow-sm hover:shadow-emerald-100/20"
@@ -339,7 +350,8 @@ export default function StaysNotificationsPage() {
                                 {notification.action && (
                                   <Link
                                     to={notification.action}
-                                    onClick={() => {
+                                    onClick={(event) => {
+                                      event.stopPropagation();
                                       if (isUnread) handleMarkAsRead(notification.id);
                                     }}
                                     className="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
@@ -349,7 +361,10 @@ export default function StaysNotificationsPage() {
                                 )}
                                 {canReply && !isReplying && (
                                   <button
-                                    onClick={() => setReplyingId(notification.id)}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setReplyingId(notification.id);
+                                    }}
                                     className="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
                                   >
                                     <Send size={11} /> Reply
@@ -385,6 +400,7 @@ export default function StaysNotificationsPage() {
                               initial={{ height: 0, opacity: 0 }}
                               animate={{ height: "auto", opacity: 1 }}
                               exit={{ height: 0, opacity: 0 }}
+                              onClick={(event) => event.stopPropagation()}
                               className="mt-3 pt-3 border-t border-emerald-100/60"
                             >
                               <ReplyBar notification={notification} />

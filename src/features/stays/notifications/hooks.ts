@@ -44,6 +44,9 @@ export function useStaysNotifications(params = {}, options = {}) {
 export function invalidateStaysNotifications(queryClient) {
   return queryClient.invalidateQueries({
     queryKey: STAYS_NOTIFICATIONS_QUERY_KEY,
+    // Mark inactive inbox queries stale too, so the notifications page always
+    // refetches on its next mount after a booking action.
+    refetchType: "all",
   });
 }
 

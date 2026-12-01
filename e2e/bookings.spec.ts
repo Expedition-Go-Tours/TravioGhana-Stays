@@ -10,7 +10,7 @@ import { expectNoHorizontalOverflow, expectTapTargets } from './helpers';
 async function ready(page: Page, path = '/stays/bookings') {
   await page.goto(path);
   await expect(page.getByRole('heading', { level: 1, name: 'Reservations' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /^All\s*14$/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^All\s*15$/ })).toBeVisible();
 }
 
 const bookingRow = (page: Page) => page.getByRole('listitem', {
@@ -103,4 +103,17 @@ test('no axe violations on the page or the booking panel', async ({ page }) => {
   const panel = details(page, 'Kwame Agyeman');
   await expect(panel).toBeVisible();
   expect(await scan('[role="region"]')).toEqual([]);
+});
+
+test('cancelling a reservation adds a cancellation notification', async ({ page }) => {
+  await page.goto('/stays/bookings?bookingId=TG-S-20494');
+  const panel = details(page, 'Kwame Agyeman');
+  await panel.getByRole('button', { name: 'Cancel reservation' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Cancel this reservation?' });
+  await confirm.getByRole('button', { name: 'Cancel reservation' }).click();
+
+  await expect(page.getByRole('button', { name: /Notifications, 5 unread/ })).toBeVisible();
+  await page.goto('/stays/notifications');
+  await expect(page.getByText('Reservation cancelled').first()).toBeVisible();
+  await expect(page.getByText(/TRS-739182-002 for Kwame Agyeman was cancelled/)).toBeVisible();
 });

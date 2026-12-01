@@ -24,7 +24,8 @@ type Metric = {
   revenue?: boolean;
 };
 
-const GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6";
+const GRID =
+  "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.6fr)]";
 
 /**
  * The reservation summary strip. It mirrors the dashboard's KPI language —
@@ -43,7 +44,14 @@ export default function ReservationKpis({
     return (
       <div className={GRID} role="status" aria-label="Loading reservation summary">
         {Array.from({ length: 6 }).map((_, index) => (
-          <Card key={index} padding="none" className="flex min-h-32 flex-col justify-between gap-4 p-4 sm:p-5">
+          <Card
+            key={index}
+            padding="none"
+            className={cn(
+              "flex min-h-32 flex-col justify-between gap-4 p-4 sm:p-5",
+              index === 5 && "col-span-2 md:col-span-1",
+            )}
+          >
             <div className="flex items-start justify-between gap-3">
               <Skeleton height={14} width="55%" />
               <Skeleton width={36} height={36} className="rounded-xl" />
@@ -76,7 +84,10 @@ export default function ReservationKpis({
           key={key}
           aria-label={label}
           padding="none"
-          className="flex min-h-32 flex-col justify-between gap-4 p-4 sm:p-5"
+          className={cn(
+            "flex min-h-32 flex-col justify-between gap-4 p-4 sm:p-5",
+            isRevenue && "col-span-2 md:col-span-1",
+          )}
         >
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm font-semibold text-muted">{label}</p>
@@ -93,7 +104,7 @@ export default function ReservationKpis({
           <p
             className={cn(
               "figures min-w-0 font-bold leading-none tracking-tight text-brand-ink",
-              isRevenue ? "text-2xl 2xl:text-3xl" : "text-5xl 2xl:text-6xl",
+              isRevenue ? "text-3xl min-[1400px]:text-4xl" : "text-5xl 2xl:text-6xl",
             )}
           >
             {value}

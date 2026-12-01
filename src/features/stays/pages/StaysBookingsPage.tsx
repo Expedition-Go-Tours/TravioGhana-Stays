@@ -230,10 +230,16 @@ export default function StaysBookingsPage() {
 
   /* ── Writes ────────────────────────────────────────────────────────────── */
 
-  const refreshAfterWrite = () => {
+  const refreshAfterWrite = ({ retryNotifications = false } = {}) => {
     void queryClient.invalidateQueries({ queryKey: ["stays", "bookings"] });
     void queryClient.invalidateQueries({ queryKey: STAYS_KEYS.dashboard });
     void invalidateStaysNotifications(queryClient);
+    if (retryNotifications) {
+      // The status write and its notification can land in separate commits.
+      // Re-check shortly after the action as well as immediately.
+      window.setTimeout(() => void invalidateStaysNotifications(queryClient), 1200);
+      window.setTimeout(() => void invalidateStaysNotifications(queryClient), 3000);
+    }
   };
 
   const statusMutation = useMutation({
@@ -245,7 +251,7 @@ export default function StaysBookingsPage() {
       queryClient.setQueryData<BookingListItem[]>(STAYS_KEYS.bookings(), (current) =>
         current?.map((row) => (row.id === booking.id ? { ...row, status: action.to } : row)),
       );
-      refreshAfterWrite();
+      refreshAfterWrite({ retryNotifications: true });
       toast.success(action.done);
     },
     onError: (error) => toast.error(getErrorMessage(error) || "We couldn't update the reservation. Try again."),

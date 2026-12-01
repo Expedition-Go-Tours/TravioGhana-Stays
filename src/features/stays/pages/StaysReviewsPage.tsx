@@ -1,8 +1,9 @@
 // @ts-nocheck
 // Migration marker: ported from JavaScript; props/data shapes are not annotated yet.
 // Remove this directive once the file is typed — `npm run typecheck` then enforces it.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Star } from "@/features/stays/icons";
 import { toast } from "sonner";
 import StaysPageHeader from "../components/StaysPageHeader";
@@ -37,6 +38,8 @@ function Rating({ value = 0 }: any) {
  */
 export default function StaysReviewsPage() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const focusReviewId = searchParams.get("reviewId");
   const [filter, setFilter] = useState("All");
   const [openId, setOpenId] = useState(null);
   const [drafts, setDrafts] = useState({});
@@ -47,9 +50,24 @@ export default function StaysReviewsPage() {
     staleTime: 20_000,
   });
 
+  useEffect(() => {
+    if (!focusReviewId || isLoading || reviews.length === 0) return;
+    const target = document.getElementById(`review-${focusReviewId}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("ring-2", "ring-emerald-300");
+    const timer = window.setTimeout(
+      () => target.classList.remove("ring-2", "ring-emerald-300"),
+      6000,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      target.classList.remove("ring-2", "ring-emerald-300");
+    };
+  }, [focusReviewId, isLoading, reviews]);
+
   const replyMutation = useMutation({
-    mutationFn: ({ id, reply }) => replyToStaysReview(id, reply),
-    onSuccess: (_review, variables) => {
+    mutationFn: ({ id, reply }) => replyToStaysReview(id, reply),    onSuccess: (_review, variables) => {
       queryClient.invalidateQueries({ queryKey: ["stays", "reviews"] });
       queryClient.invalidateQueries({ queryKey: STAYS_KEYS.dashboard });
       setDrafts((current) => ({ ...current, [variables.id]: "" }));
@@ -91,7 +109,12 @@ export default function StaysReviewsPage() {
             const replied = Boolean(review.reply);
             const replying = openId === review.id;
             return (
-              <StaysCard key={review.id} data-review-card>
+              <StaysCard
+                key={review.id}
+                id={`review-${review.id}`}
+                data-review-card
+                data-review-id={review.id}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 import { Trash2 } from "@/features/stays/icons";
 import OptimizedImage from "@/components/shared/OptimizedImage";
+import { customerFromConversation } from "../../utils/customerIdentity";
 
 function timeAgo(dateStr) {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -10,13 +11,6 @@ function timeAgo(dateStr) {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
-}
-
-function getOtherParticipant(conv, currentUserId) {
-  const other = conv.participants?.find(
-    (p) => p.userId !== currentUserId
-  );
-  return other?.user || conv.participants?.[0]?.user;
 }
 
 export default function StaysConversationList({ conversations, selectedId, onSelect, onDelete, loading, currentUserId, emptyMessage }: any) {
@@ -57,8 +51,8 @@ export default function StaysConversationList({ conversations, selectedId, onSel
   return (
     <div className="space-y-0.5 px-2">
       {sorted.map((conv) => {
-        const otherUser = getOtherParticipant(conv, currentUserId);
-        const name = otherUser?.name || conv.title || "Admin";
+        const otherUser = customerFromConversation(conv, currentUserId);
+        const name = otherUser?.name || otherUser?.email || conv.title || "Customer";
         const initial = name.charAt(0).toUpperCase();
         const lastMsg = conv.messages?.[0];
         const preview = lastMsg
@@ -110,7 +104,8 @@ export default function StaysConversationList({ conversations, selectedId, onSel
               <button
                 onClick={(e) => { e.stopPropagation(); onDelete(conv); }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 opacity-0 group-hover:opacity-100 hover:text-red-500 hover:bg-red-50 transition-all"
-                title="Delete conversation"
+                title={`Delete conversation with ${name}`}
+                aria-label={`Delete conversation with ${name}`}
               >
                 <Trash2 size={13} />
               </button>

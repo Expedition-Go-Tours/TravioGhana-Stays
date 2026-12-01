@@ -83,4 +83,19 @@ describe("StaysFinancePage — experiences-parity finance page", () => {
     expect(screen.getByRole("button", { name: "Eligible now" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Paid" })).toBeTruthy();
   });
+
+  it("highlights the payout request or dispute referenced by a notification", async () => {
+    const { unmount } = renderPage("/stays/finance?tab=payouts&payoutRequestId=pr-1");
+    await screen.findByText("PR-2026-001");
+    await waitFor(() => {
+      expect(document.getElementById("payout-request-pr-1")?.className).toContain("ring-2");
+    });
+    unmount();
+
+    renderPage("/stays/finance?tab=refunds&disputeId=dsp-1");
+    await screen.findByText("RF-2026-001");
+    await waitFor(() => {
+      expect(document.getElementById("dispute-dsp-1")?.className).toContain("ring-2");
+    });
+  });
 });

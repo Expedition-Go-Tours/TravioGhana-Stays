@@ -302,6 +302,8 @@ export type Booking = {
   /** Human-readable reservation reference (`TRS-######-###`). */
   reference?: string;
   guest: string;
+  /** Linked customer account, when the reservation came from a signed-in guest. */
+  customerId?: string | null;
   guestEmail?: string;
   guestPhone?: string;
   propertyId: string;
@@ -412,6 +414,7 @@ export type ChatUser = {
   name: string;
   email?: string;
   phone?: string;
+  photoURL?: string;
   roles?: string[];
 };
 

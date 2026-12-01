@@ -88,20 +88,6 @@ export default function StaysNotificationBell() {
       await markAsRead.mutateAsync(notification.id);
     }
     closePanel();
-    if (notification.backendType === "NEW_MESSAGE") {
-      // Route by conversation type: customer messages go to full-page chat,
-      // admin/support messages go to the floating bubble.
-      // Guest conversations open in the inbox. Admin and support threads have
-      // no in-app view here, so they fall back to the notification's own link,
-      // or the notifications page.
-      const convType = notification.data?.conversationType;
-      if (convType === "SUPPLIER_CUSTOMER") {
-        navigate(`/stays/customers?conversation=${notification.data?.conversationId}`);
-      } else {
-        navigate(notification.action || "/stays/notifications");
-      }
-      return;
-    }
     if (notification.action) {
       navigate(notification.action);
     }

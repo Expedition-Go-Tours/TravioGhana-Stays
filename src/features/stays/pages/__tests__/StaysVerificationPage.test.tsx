@@ -14,11 +14,11 @@ import { staysMock } from "../../mock/store";
 
 beforeEach(() => staysMock.reset());
 
-function renderPage() {
+function renderPage(initialEntry = "/stays/verification") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <StaysVerificationPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -30,6 +30,15 @@ const rowFor = (label) => screen.getByText(label).closest("div");
 const fileInputIn = (row) => row.querySelector('input[type="file"]');
 
 describe("StaysVerificationPage — accommodation documents and properties", () => {
+  it("highlights the document referenced by a notification", async () => {
+    renderPage("/stays/verification?documentId=pd-2");
+    await screen.findByText("Property GTA certificate");
+
+    await waitFor(() => {
+      expect(document.getElementById("document-pd-2")?.className).toContain("ring-2");
+    });
+  });
+
   it("renders the seeded checklist, summary and property documents", async () => {
     renderPage();
 

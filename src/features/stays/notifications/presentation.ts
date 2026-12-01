@@ -65,40 +65,149 @@ const CANCELLATION_DECISION_TYPES = [
   "CANCELLATION_REQUEST_REJECTED",
 ];
 
-function getStaysNotificationRoute(type, data = {}) {
+const DISPUTE_TYPES = new Set(["DISPUTE_OPENED", "DISPUTE_RESOLVED"]);
+const VERIFICATION_TYPES = new Set([
+  "DOCUMENT_REJECTED",
+  "DOCUMENT_EXPIRY_REMINDER",
+  "DOCUMENT_EXPIRED",
+]);
+const PAYOUT_TYPES = new Set([
+  "PAYOUT_PROCESSED",
+  "PAYOUT_APPROVED",
+  "PAYOUT_COMPLETED",
+  "PAYOUT_REQUEST_SUBMITTED",
+  "PAYOUT_REQUEST_APPROVED",
+  "PAYOUT_REQUEST_REJECTED",
+]);
+const REVIEW_TYPES = new Set(["REVIEW_RECEIVED"]);
+
+const segment = (value) => encodeURIComponent(String(value));
+
+/** Resolve a notification to the exact record it came from, not just a page. */
+export function getStaysNotificationRoute(type, data = {}) {
   if (CANCELLATION_DECISION_TYPES.includes(type)) {
     if (data.bookingId) {
-      return { path: `/stays/bookings?bookingId=${data.bookingId}`, label: "View booking" };
+      return { path: `/stays/bookings?bookingId=${segment(data.bookingId)}`, label: "View booking" };
     }
     if (data.bookingUrl) {
       return { path: data.bookingUrl, label: "View booking" };
     }
   }
+
+  if (type === "NEW_MESSAGE") {
+    if (data.conversationType === "SUPPLIER_CUSTOMER" && data.conversationId) {
+      return {
+        path: `/stays/customers?conversation=${segment(data.conversationId)}`,
+        label: "View Message",
+      };
+    }
+    if (data.conversationUrl) {
+      return { path: data.conversationUrl, label: "View Message" };
+    }
+    // Admin and support threads have no supplier-facing Stays inbox.
+    return { path: "/stays/notifications", label: "View Notifications" };
+  }
+
   if (type === "REFUND_CLAIM" && data.claimId) {
-    return { path: `/stays/finance?tab=claims&claimId=${data.claimId}`, label: "View Refund Request" };
+    return {
+      path: `/stays/finance?tab=claims&claimId=${segment(data.claimId)}`,
+      label: "View Refund Request",
+    };
   }
+
+  if (DISPUTE_TYPES.has(type)) {
+    return {
+      path: data.disputeId
+        ? `/stays/finance?tab=refunds&disputeId=${segment(data.disputeId)}`
+        : "/stays/finance?tab=refunds",
+      label: "View Refund",
+    };
+  }
+
+  if (PAYOUT_TYPES.has(type) || type === "PAYMENT_RECEIVED") {
+    if (data.payoutRequestId) {
+      return {
+        path: `/stays/finance?tab=payouts&payoutRequestId=${segment(data.payoutRequestId)}`,
+        label: "View Payout Request",
+      };
+    }
+    if (data.payoutId) {
+      return {
+        path: `/stays/finance?tab=payouts&payoutId=${segment(data.payoutId)}`,
+        label: "View Payout",
+      };
+    }
+    if (type !== "PAYMENT_RECEIVED") {
+      return { path: "/stays/finance?tab=payouts", label: "View Payouts" };
+    }
+  }
+
+  if (REVIEW_TYPES.has(type) && data.reviewId) {
+    return {
+      path: `/stays/reviews?reviewId=${segment(data.reviewId)}`,
+      label: "View Review",
+    };
+  }
+
+  if (VERIFICATION_TYPES.has(type) || data.documentId) {
+    return {
+      path: data.documentId
+        ? `/stays/verification?documentId=${segment(data.documentId)}`
+        : "/stays/verification",
+      label: "View Verification",
+    };
+  }
+
   if (data.bookingId) {
-    return { path: `/stays/bookings?bookingId=${data.bookingId}`, label: "View Booking" };
+    return {
+      path: `/stays/bookings?bookingId=${segment(data.bookingId)}`,
+      label: "View Booking",
+    };
   }
+
   if (data.reviewId) {
-    return { path: `/stays/reviews?reviewId=${data.reviewId}`, label: "View Review" };
+    return {
+      path: `/stays/reviews?reviewId=${segment(data.reviewId)}`,
+      label: "View Review",
+    };
   }
+
   if (data.propertyId || data.tourId) {
-    const id = data.propertyId || data.tourId;
-    return { path: `/stays/properties/${id}`, label: "View Property" };
+    return {
+      path: `/stays/properties/${segment(data.propertyId || data.tourId)}`,
+      label: "View Property",
+    };
   }
-  if (data.payoutId) {
-    return { path: `/stays/finance?tab=payouts&payoutId=${data.payoutId}`, label: "View Payout" };
-  }
+
   if (data.payoutRequestId) {
-    return { path: "/stays/finance?tab=payouts", label: "View Payout Request" };
+    return {
+      path: `/stays/finance?tab=payouts&payoutRequestId=${segment(data.payoutRequestId)}`,
+      label: "View Payout Request",
+    };
   }
+
+  if (data.payoutId) {
+    return {
+      path: `/stays/finance?tab=payouts&payoutId=${segment(data.payoutId)}`,
+      label: "View Payout",
+    };
+  }
+
   if (data.disputeId) {
-    return { path: "/stays/finance?tab=refunds", label: "View Refund" };
+    return {
+      path: `/stays/finance?tab=refunds&disputeId=${segment(data.disputeId)}`,
+      label: "View Refund",
+    };
   }
+
   if (data.conversationId) {
-    return { path: `/stays/customers?conversation=${data.conversationId}`, label: "View Message" };
+    return {
+      path: `/stays/customers?conversation=${segment(data.conversationId)}`,
+      label: "View Message",
+    };
   }
+
+  if (data.url) return { path: data.url, label: "View details" };
 
   switch (type) {
     case "BOOKING_CONFIRMED":
@@ -113,23 +222,21 @@ function getStaysNotificationRoute(type, data = {}) {
     case "PAYMENT_FAILED":
     case "PAYMENT_COMPLETED":
     case "PAYMENT_ACTION_REQUIRED":
-    case "REFUND_ISSUED":
       return { path: "/stays/bookings", label: "View Booking" };
-    case "DISPUTE_OPENED":
-    case "DISPUTE_RESOLVED":
+    case "REFUND_ISSUED":
       return { path: "/stays/finance?tab=refunds", label: "View Refunds" };
-    case "REVIEW_RECEIVED":
-      return { path: "/stays/reviews", label: "View Reviews" };
     case "PAYMENT_RECEIVED":
     case "PAYOUT_PROCESSED":
     case "PAYOUT_APPROVED":
     case "PAYOUT_COMPLETED":
     case "PAYOUT_SCHEDULE_UPDATED":
-      return { path: "/stays/finance", label: "View Finance" };
+      return { path: "/stays/finance?tab=payouts", label: "View Finance" };
     case "PAYOUT_REQUEST_SUBMITTED":
     case "PAYOUT_REQUEST_APPROVED":
     case "PAYOUT_REQUEST_REJECTED":
       return { path: "/stays/finance?tab=payouts", label: "View Payout Requests" };
+    case "REVIEW_RECEIVED":
+      return { path: "/stays/reviews", label: "View Reviews" };
     case "SUPPLIER_APPROVED":
     case "SUPPLIER_REJECTED":
       return { path: "/stays/verification", label: "View Status" };
@@ -140,7 +247,9 @@ function getStaysNotificationRoute(type, data = {}) {
     case "SYSTEM_ALERT":
       return { path: "/stays/finance", label: "View Finance" };
     case "NEW_MESSAGE":
-      return { path: "/stays/customers", label: "View Message" };
+      return { path: "/stays/notifications", label: "View Notifications" };
+    case "TEAM_INVITE_ACCEPTED":
+      return { path: "/stays/settings?tab=team", label: "View Team" };
     case "TOUR_SUBMITTED":
     case "TOUR_APPROVED":
     case "TOUR_FLAGGED":

@@ -14,12 +14,12 @@ describe('dashboard aggregates', () => {
   it('reproduces the reference dataset with live operations', async () => {
     const data = await staysMock.getDashboard();
     expect(data.stats).toEqual({
-      upcomingArrivals: 10,
+      upcomingArrivals: 11,
       newReservations: 3,
       liveProperties: 1,
-      grossBookingValue: 15710,
+      grossBookingValue: 16880,
     });
-    expect(data.cancellation).toEqual({ rate: 28.6, cancelled: 4, total: 14 });
+    expect(data.cancellation).toEqual({ rate: 26.7, cancelled: 4, total: 15 });
     expect(data.actionRequired).toEqual({
       messagesAwaitingReply: 4,
       bookingsToReview: 3,
@@ -251,10 +251,24 @@ describe('availability overrides', () => {
 describe('bookings', () => {
   it('filters by status and joins the property name', async () => {
     const all = await staysMock.listBookings();
-    expect(all).toHaveLength(14);
+    expect(all).toHaveLength(15);
     const newOnly = await staysMock.listBookings({ status: 'New' });
     expect(newOnly).toHaveLength(3);
     expect(newOnly[0].propertyName).toBe('Akwaaba Coast Hotel');
+  });
+
+  it('scopes bookings by customer identity', async () => {
+    const byId = await staysMock.listBookings({ customerId: 'guest-1' });
+    expect(byId.map((booking) => booking.id)).toEqual(['TG-S-20493']);
+
+    const byEmail = await staysMock.listBookings({ guestEmail: 'AMA.SERWAA@example.com' });
+    expect(byEmail.map((booking) => booking.id)).toEqual(['TG-S-20601']);
+
+    const byPhone = await staysMock.listBookings({ guestPhone: '+233207770303' });
+    expect(byPhone.map((booking) => booking.id)).toEqual(['TG-S-20603']);
+
+    const byName = await staysMock.listBookings({ guestName: 'sarah johnson' });
+    expect(byName.map((booking) => booking.id)).toEqual(['TG-S-20493']);
   });
 
   it('updates a booking status', async () => {
@@ -284,7 +298,7 @@ describe('bookings', () => {
       guests: 1,
     });
 
-    expect(created.reference).toMatch(/^TRS-\d{6}-015$/);
+    expect(created.reference).toMatch(/^TRS-\d{6}-016$/);
     const rows = await staysMock.listBookings();
     expect(rows.find((booking) => booking.id === created.id)?.reference).toBe(created.reference);
 
@@ -296,31 +310,31 @@ describe('bookings', () => {
     ).toBe(true);
   });
 
-  it('migrates version 9 storage with demo rows, notifications and references', async () => {
+  it('migrates version 10 storage with demo rows, notifications and references', async () => {
     const stored = JSON.parse(localStorage.getItem(STAYS_MOCK_STORAGE_KEY) as string);
-    stored.version = 9;
+    stored.version = 10;
     stored.db.bookings = stored.db.bookings
       .filter((booking: { id: string }) => !booking.id.startsWith('TG-S-2060'))
       .map(({ reference: _reference, ...booking }: { reference?: string }) => booking);
     stored.db.notifications = stored.db.notifications.filter(
-      (notification: { id: string }) => !['notif-7', 'notif-8', 'notif-9'].includes(notification.id),
+      (notification: { id: string }) => !['notif-7', 'notif-8', 'notif-9', 'notif-10'].includes(notification.id),
     );
     localStorage.setItem(STAYS_MOCK_STORAGE_KEY, JSON.stringify(stored));
 
     staysMock.reload();
 
     const rows = await staysMock.listBookings();
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(15);
     expect(rows.find((booking) => booking.id === 'TG-S-20494')?.reference).toBe('TRS-739182-002');
     expect(
       rows.filter((booking) => booking.id.startsWith('TG-S-2060')).map((booking) => booking.reference),
-    ).toEqual(['TRS-842013-012', 'TRS-296748-013', 'TRS-710536-014']);
+    ).toEqual(['TRS-842013-012', 'TRS-296748-013', 'TRS-710536-014', 'TRS-463820-015']);
 
     const inbox = await staysMock.listNotifications();
     expect(inbox.notifications.map((notification) => notification.id)).toEqual(
-      expect.arrayContaining(['notif-7', 'notif-8', 'notif-9']),
+      expect.arrayContaining(['notif-7', 'notif-8', 'notif-9', 'notif-10']),
     );
-    expect(JSON.parse(localStorage.getItem(STAYS_MOCK_STORAGE_KEY) as string).version).toBe(10);
+    expect(JSON.parse(localStorage.getItem(STAYS_MOCK_STORAGE_KEY) as string).version).toBe(11);
   });
 });
 

@@ -394,7 +394,17 @@ export async function copyAvailabilityRange(
 }
 
 /* ── Bookings ────────────────────────────────────────────────────────────── */
-export async function listStaysBookings(params: { status?: string } = {}): Promise<BookingListItem[]> {
+export type StayBookingsQuery = {
+  status?: string;
+  propertyId?: string;
+  /** Linked customer account id, when the booking came from a signed-in guest. */
+  customerId?: string;
+  guestEmail?: string;
+  guestPhone?: string;
+  guestName?: string;
+};
+
+export async function listStaysBookings(params: StayBookingsQuery = {}): Promise<BookingListItem[]> {
   if (staysUsesMockData) return (await staysMock.listBookings(params)).map(withUsd);
   const res = await api.get(`${BASE}/bookings`, { ...requestConfig, params });
   return (res.data?.data?.bookings || []).map(withUsd);

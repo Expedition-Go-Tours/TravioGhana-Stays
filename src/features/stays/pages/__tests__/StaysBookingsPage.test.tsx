@@ -113,18 +113,18 @@ describe("StaysBookingsPage", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { level: 1, name: "Reservations" })).toBeTruthy();
-    await waitFor(() => expect(rows()).toHaveLength(14));
-    expect(tab(/^All\s*14$/)).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(rows()).toHaveLength(15));
+    expect(tab(/^All\s*15$/)).toHaveAttribute("aria-selected", "true");
     expect(tab(/^New\s*3$/)).toBeTruthy();
     expect(tab(/^Confirmed\s*5$/)).toBeTruthy();
     expect(tab(/^Checked in\s*1$/)).toBeTruthy();
-    expect(tab(/^Checked-out\s*0$/)).toBeTruthy();
+    expect(tab(/^Checked-out\s*1$/)).toBeTruthy();
     // Four cancellations plus one no-show.
     expect(tab(/^Cancelled\s*5$/)).toBeTruthy();
 
     // Booked value excludes cancellations and no-shows.
     const summary = screen.getByText(/total$/).closest("p") as HTMLElement;
-    expect(summary.textContent).toBe("14 reservations · $15,010.00 total");
+    expect(summary.textContent).toBe("15 reservations · $16,180.00 total");
     expect(screen.queryByRole("dialog")).toBeNull();
 
     // The card carries the location, room count and payment breakdown too.
@@ -137,22 +137,22 @@ describe("StaysBookingsPage", () => {
 
   it("shows the six reservation summary cards", async () => {
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     const summary = screen.getByRole("region", { name: "Reservation summary" });
     const card = (name: string) => within(summary).getByRole("article", { name });
-    expect(card("Total reservations").textContent).toContain("14");
+    expect(card("Total reservations").textContent).toContain("15");
     expect(card("Pending").textContent).toContain("3");
     expect(card("Confirmed").textContent).toContain("5");
-    expect(card("Completed").textContent).toContain("0");
+    expect(card("Completed").textContent).toContain("1");
     expect(card("Cancellations").textContent).toContain("5");
-    expect(card("Revenue").textContent).toContain("$15,010.00");
+    expect(card("Revenue").textContent).toContain("$16,180.00");
   });
 
   it("keeps spaces in the search box and searches across words", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     const input = screen.getByRole("searchbox", { name: "Search reservations" });
     await user.type(input, "Sarah Johnson");
@@ -171,7 +171,7 @@ describe("StaysBookingsPage", () => {
   it("filters by tab and by search, and keeps both in the URL", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     await user.click(tab(/^New/));
     await waitFor(() => expect(rows()).toHaveLength(3));
@@ -199,19 +199,19 @@ describe("StaysBookingsPage", () => {
   it("sorts by amount", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     await user.click(screen.getByRole("combobox", { name: "Sort reservations" }));
     await user.click(await screen.findByRole("option", { name: "Amount, highest first" }));
     await waitFor(() => expect(rows()[0].textContent).toContain("Sarah Johnson"));
-    expect(rows()[13].textContent).toContain("Nana Yaw Owusu");
+    expect(rows()[14].textContent).toContain("Nana Yaw Owusu");
     expect(search().get("sort")).toBe("amount-desc");
   });
 
   it("filters by check-in date from the filters sheet, with a live count and removable chips", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     await user.click(screen.getByRole("button", { name: "Filters" }));
     const sheet = screen.getByRole("dialog", { name: "Filter reservations" });
@@ -233,13 +233,13 @@ describe("StaysBookingsPage", () => {
     expect(search().get("to")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Clear all" }));
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
   });
 
   it("reopens the filter sheet with the applied values", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     await user.click(screen.getByRole("button", { name: "Filters" }));
     const sheet = screen.getByRole("dialog", { name: "Filter reservations" });
@@ -258,13 +258,13 @@ describe("StaysBookingsPage", () => {
     renderPage("/stays/bookings?q=nobody-by-this-name");
     expect(await screen.findByText("No reservations match")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
   });
 
   it("opens a booking from its row and confirms it", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     await user.click(row("TRS-739182-002", "Kwame Agyeman"));
     const panel = details("Kwame Agyeman");
@@ -282,7 +282,7 @@ describe("StaysBookingsPage", () => {
   it("reveals the whole reservation from the card caret", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     const caret = screen.getByRole("button", { name: "Show details for Kwame Agyeman" });
     expect(caret).toHaveAttribute("aria-expanded", "false");
@@ -323,6 +323,16 @@ describe("StaysBookingsPage", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(updateStatus).toHaveBeenCalledWith("TG-S-20493", "Cancelled");
     expect(toast.success).toHaveBeenCalledWith("Reservation cancelled");
+
+    const inbox = await staysMock.listNotifications();
+    expect(
+      inbox.notifications.some(
+        (notification) =>
+          notification.type === "BOOKING_CANCELLED" &&
+          notification.data.bookingId === "TG-S-20493",
+      ),
+    ).toBe(true);
+
     // A cancelled booking has no further actions.
     const panelAfter = details("Sarah Johnson");
     await waitFor(() => expect(within(panelAfter).queryByRole("button", { name: /Cancel reservation|Check in/ })).toBeNull());
@@ -356,7 +366,7 @@ describe("StaysBookingsPage", () => {
   it("creates a booking after checking the form, then opens it", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
 
     await user.click(screen.getByRole("button", { name: "Create reservation" }));
     const dialog = screen.getByRole("dialog", { name: "Create reservation" });
@@ -373,28 +383,28 @@ describe("StaysBookingsPage", () => {
     await user.click(within(dialog).getByLabelText(/^Room/));
     await user.click(await screen.findByRole("option", { name: "Deluxe King Room" }));
     await user.type(within(dialog).getByLabelText(/^Guest name/), "Ama Mensah");
-    await pickDate(user, dialog, /^Check-in/, "2026-12-01");
-    await pickDate(user, dialog, /^Check-out/, "2026-12-04");
+    await pickDate(user, dialog, /^Check-in/, "2026-12-02");
+    await pickDate(user, dialog, /^Check-out/, "2026-12-05");
     expect(within(dialog).getByText(/Estimated total · 3 nights/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Create reservation" }));
 
     expect(await screen.findByRole("region", { name: "Reservation details for Ama Mensah" })).toBeTruthy();
     expect(toast.success).toHaveBeenCalledWith("Reservation created for Ama Mensah");
     expect(search().get("bookingId")).toMatch(/^TG-S-\d{5}$/);
-    expect(within(await screen.findByRole("region", { name: "Reservation details for Ama Mensah" })).getByText(/^TRS-\d{6}-015$/)).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "Reservation details for Ama Mensah" })).getByText(/^TRS-\d{6}-016$/)).toBeTruthy();
     // The open panel hides the page from assistive tech, hence `hidden`.
-    await waitFor(() => expect(screen.getByRole("tab", { name: /^All\s*15$/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^All\s*16$/ })).toBeTruthy());
   });
 
   it("paginates once the list passes 25 bookings", async () => {
-    seedExtraBookings(27); // 14 seeded + 27 = 41 → 2 pages
+    seedExtraBookings(27); // 15 seeded + 27 = 42 → 2 pages
     const user = userEvent.setup();
     renderPage();
 
     await waitFor(() => expect(rows()).toHaveLength(25));
-    expect(screen.getByText(/total$/).closest("p")?.textContent).toMatch(/^41 reservations/);
+    expect(screen.getByText(/total$/).closest("p")?.textContent).toMatch(/^42 reservations/);
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(rows()).toHaveLength(16));
+    await waitFor(() => expect(rows()).toHaveLength(17));
 
     // A new filter goes back to page 1.
     await user.click(tab(/^Confirmed/));
@@ -411,6 +421,6 @@ describe("StaysBookingsPage", () => {
     expect(screen.queryByText("No reservations yet")).toBeNull();
 
     await user.click(within(alert).getByRole("button", { name: /Try again/ }));
-    await waitFor(() => expect(rows()).toHaveLength(14));
+    await waitFor(() => expect(rows()).toHaveLength(15));
   });
 });

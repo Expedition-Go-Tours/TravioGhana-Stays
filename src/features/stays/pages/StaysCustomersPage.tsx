@@ -9,6 +9,7 @@ import { useStaysChatStore } from "../stores/staysChatStore";
 import StaysConversationList from "../components/customers/StaysConversationList";
 import StaysChatWindow from "../components/customers/StaysChatWindow";
 import StaysCustomerDetailsPanel from "../components/customers/StaysCustomerDetailsPanel";
+import { customerFromConversation, customerParticipant } from "../utils/customerIdentity";
 import {
   listStaysConversations,
   listStaysConversationMessages,
@@ -94,10 +95,8 @@ export default function StaysCustomersPage() {
       setCursor(data.cursor || null);
       setHasMore(data.hasMore || false);
       const initialStatuses = {};
-      const otherParticipant =
-        conv?.participants?.find((p) => p.user.roles?.includes("customer")) ||
-        conv?.participants?.find((p) => (currentUserId ? p.userId !== currentUserId : false));
-      const lastReadAt = otherParticipant?.lastReadAt ? new Date(otherParticipant.lastReadAt).getTime() : 0;
+      const participant = customerParticipant(conv, currentUserId);
+      const lastReadAt = participant?.lastReadAt ? new Date(participant.lastReadAt).getTime() : 0;
       msgs.forEach((m) => {
         initialStatuses[m.id] = new Date(m.createdAt).getTime() <= lastReadAt ? "read" : "sent";
       });
@@ -152,10 +151,8 @@ export default function StaysCustomersPage() {
       appendMessages(msgs);
       setCursor(data.cursor || null);
       setHasMore(data.hasMore || false);
-      const otherParticipant =
-        selectedConv?.participants?.find((p) => p.user.roles?.includes("customer")) ||
-        selectedConv?.participants?.find((p) => (currentUserId ? p.userId !== currentUserId : false));
-      const lastReadAt = otherParticipant?.lastReadAt ? new Date(otherParticipant.lastReadAt).getTime() : 0;
+      const participant = customerParticipant(selectedConv, currentUserId);
+      const lastReadAt = participant?.lastReadAt ? new Date(participant.lastReadAt).getTime() : 0;
       const statusUpdates = {};
       msgs.forEach((m) => {
         if (!messageStatuses[m.id]) {
@@ -206,10 +203,10 @@ export default function StaysCustomersPage() {
     ? customerConversations.filter((c) => (c.unreadCount ?? 0) > 0)
     : customerConversations;
 
-  const otherParticipant =
-    selectedConv?.participants?.find((p) => p.user.roles?.includes("customer"))?.user ||
-    selectedConv?.participants?.find((p) => (currentUserId ? p.userId !== currentUserId : false))?.user;
-  const isCustomerConv = Boolean(otherParticipant?.roles?.includes("customer"));
+  const customer = customerFromConversation(selectedConv, currentUserId);
+  const isCustomerConv = Boolean(
+    customer && (customer.roles?.includes("customer") || selectedConv?.type === "SUPPLIER_CUSTOMER"),
+  );
 
   const convListPanel = (
     <>
@@ -291,6 +288,7 @@ export default function StaysCustomersPage() {
                 currentUserId={currentUserId}
                 onOpenDetails={() => setShowDetailsPanel((v) => !v)}
                 showDetailsButton={isCustomerConv}
+                detailsOpen={showDetailsPanel}
                 showDetails={showDetailsPanel}
               />
             </div>
@@ -334,6 +332,7 @@ export default function StaysCustomersPage() {
               currentUserId={currentUserId}
               onOpenDetails={() => setMobileView('details')}
               showDetailsButton={isCustomerConv}
+              detailsOpen={mobileView === 'details'}
               showDetails={false}
               showBackButton
               onBack={() => setMobileView('list')}

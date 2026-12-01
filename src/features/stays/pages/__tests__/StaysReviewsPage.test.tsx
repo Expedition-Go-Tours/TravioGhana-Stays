@@ -13,11 +13,11 @@ import { staysMock } from "../../mock/store";
 
 beforeEach(() => staysMock.reset());
 
-function renderPage() {
+function renderPage(initialEntry = "/stays/reviews") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <StaysReviewsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -53,6 +53,15 @@ describe("StaysReviewsPage — guest reviews", () => {
     });
     const stored = (await staysMock.listReviews()).find((review) => review.id === "v1");
     expect(stored.reply).toBe("Thank you for the kind words!");
+  });
+
+  it("highlights the review referenced by a notification", async () => {
+    renderPage("/stays/reviews?reviewId=v2");
+    await screen.findByText("David R.");
+
+    await waitFor(() => {
+      expect(document.getElementById("review-v2")?.className).toContain("ring-2");
+    });
   });
 
   it("filters to reviews still needing a reply", async () => {

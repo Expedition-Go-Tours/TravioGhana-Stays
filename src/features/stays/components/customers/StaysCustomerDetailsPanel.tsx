@@ -1,260 +1,267 @@
-import { useState, useEffect, useMemo } from "react";
-import { X, Calendar, Users, Clock, Ticket, Hash, Phone, Mail, Circle } from "@/features/stays/icons";
-import { listStaysBookings } from "../../api";
-import { useNavigate } from "react-router-dom";
+import { useMemo, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowUpRight,
+  Buildings,
+  CalendarBlank,
+  Mail,
+  Phone,
+  Ticket,
+  Users,
+  X,
+} from "@/features/stays/icons";
+import { EmptyState, ErrorState, Money, StatusBadge, UnavailableState } from "@/components/ui";
+import Skeleton from "@/components/shared/Skeleton";
 import OptimizedImage from "@/components/shared/OptimizedImage";
+import { queryStatus } from "@/lib/queryState";
+import { listStaysBookings, STAYS_KEYS } from "../../api";
+import { bookedValue } from "../bookings/bookingList";
+import {
+  bookingScopeForCustomer,
+  bookingsForCustomer,
+  customerFromConversation,
+} from "../../utils/customerIdentity";
+import { bookingReference } from "../../utils/reservationReference";
+import { formatStayDateCompact, nightsBetween, nightsLabel } from "../../utils/stayDates";
+import type { Conversation } from "@/types/stays";
 
-const statusConfig = {
-  New: { label: "New", dot: "bg-amber-400", bg: "bg-amber-50", text: "text-amber-700" },
-  Confirmed: { label: "Confirmed", dot: "bg-blue-500", bg: "bg-blue-50", text: "text-blue-700" },
-  "Checked in": { label: "Checked in", dot: "bg-indigo-500", bg: "bg-indigo-50", text: "text-indigo-700" },
-  Completed: { label: "Completed", dot: "bg-emerald-500", bg: "bg-emerald-50", text: "text-emerald-700" },
-  Cancelled: { label: "Cancelled", dot: "bg-red-400", bg: "bg-red-50", text: "text-red-600" },
-  "No-show": { label: "No-show", dot: "bg-slate-400", bg: "bg-slate-50", text: "text-slate-600" },
-};
-
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center px-2 py-2.5">
+      <span className="figures truncate text-sm font-bold text-ink">{children}</span>
+      <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</span>
+    </div>
+  );
 }
 
-function formatCurrency(amount, _currency = "USD") {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
-}
+/**
+ * Customer profile and reservation history for the active conversation.
+ *
+ * Reservations are matched by email/phone first (name only as a legacy
+ * fallback), and each row deep-links to the exact reservation so the operator
+ * lands on the same inline record they see on the Reservations page.
+ */
+export default function StaysCustomerDetailsPanel({
+  conversation,
+  currentUserId,
+  onClose,
+}: {
+  conversation: Conversation | null;
+  currentUserId?: string | null;
+  onClose: () => void;
+}) {
+  const customer = customerFromConversation(conversation, currentUserId);
+  const scope = useMemo(() => bookingScopeForCustomer(customer), [customer]);
+  const bookingsQuery = useQuery({
+    queryKey: STAYS_KEYS.bookings(scope),
+    queryFn: () => listStaysBookings(scope),
+    staleTime: 20_000,
+    enabled: Boolean(
+      customer && (scope.customerId || scope.guestEmail || scope.guestPhone || scope.guestName),
+    ),
+  });
+  const status = queryStatus(bookingsQuery);
 
-function timeAgo(dateStr) {
-  if (!dateStr) return "";
-  const now = Date.now();
-  const d = new Date(dateStr).getTime();
-  const diff = now - d;
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 30) return `${days}d ago`;
-  return formatDate(dateStr);
-}
+  const bookings = useMemo(() => {
+    const rows = bookingsForCustomer(bookingsQuery.data ?? [], customer);
+    return [...rows].sort(
+      (a, b) => String(b.from).localeCompare(String(a.from)) || a.id.localeCompare(b.id),
+    );
+  }, [bookingsQuery.data, customer]);
 
-export default function StaysCustomerDetailsPanel({ conversation, currentUserId, onClose }: any) {
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-
-  const otherParticipant = conversation?.participants?.find(
-    (p) => p.userId !== currentUserId
-  )?.user;
-  const cu = otherParticipant || {};
-
-  useEffect(() => {
-    if (!cu.name) return undefined;
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (cancelled) return;
-      setLoading(true);
-      listStaysBookings()
-        .then((rows) => {
-          if (!cancelled) setBookings(rows.filter((booking) => booking.guest === cu.name));
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [cu.name]);
-
-  const stats = useMemo(() => {
-    const totalSpent = bookings.reduce((sum, b) => sum + (b.amount || 0), 0);
-    return { totalSpent };
-  }, [bookings]);
-
-  const handleClose = () => {
-    onClose();
-  };
+  const paidBookings = bookings.filter(
+    (booking) => booking.status !== "Cancelled" && booking.status !== "No-show",
+  );
+  const value = bookedValue(bookings);
+  const average = paidBookings.length ? value / paidBookings.length : 0;
+  const email = customer?.email || bookings[0]?.guestEmail;
+  const phone = customer?.phone || bookings[0]?.guestPhone;
 
   return (
-    <div
-      className="flex h-full w-full lg:w-[420px] shrink-0 flex-col border-l border-gray-200 bg-white shadow-[-4px_0_16px_rgba(0,0,0,0.06)]"
+    <aside
+      id="customer-details-panel"
+      aria-labelledby="customer-details-title"
+      className="flex h-full w-full shrink-0 flex-col border-l border-hairline bg-surface lg:w-[400px]"
     >
-      {/* Header */}
-      <div className="bg-linear-to-r from-[#044b3b] to-emerald-700 px-5 h-16 flex items-center justify-between relative">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMiIvPjwvZz48L2c+PC9zdmc+')] opacity-40" />
-        <h3 className="relative text-sm font-semibold text-white/90">Customer Profile</h3>
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-hairline px-4">
+        <h2 id="customer-details-title" className="text-h3 font-bold text-ink">
+          Customer details
+        </h2>
         <button
-          onClick={handleClose}
-          className="relative flex h-7 w-7 items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+          type="button"
+          onClick={onClose}
+          aria-label="Close customer details"
+          className="inline-flex size-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X size={15} />
+          <X size={18} aria-hidden="true" />
         </button>
       </div>
 
-      {/* Customer card */}
-      <div className="relative -mt-4 px-4">
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-          <div className="flex items-center gap-3">
-            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-linear-to-br from-[#044b3b] to-emerald-500 text-xl font-bold text-white shadow-sm ring-2 ring-white/80">
-              <span>{(cu.name || "?").charAt(0).toUpperCase()}</span>
-              {cu.photoURL && (
-                <OptimizedImage
-                  src={cu.photoURL}
-                  width={56}
-                  className="absolute inset-0 h-full w-full object-cover"
-                  onError={(e) => { e.target.style.display = "none"; }}
-                />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-semibold text-gray-900 truncate">{cu.name || "Unknown"}</p>
-                {cu.status && (
-                  <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                    cu.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"
-                  }`}>
-                    <Circle size={4} weight="fill" />
-                    {cu.status}
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 space-y-0.5">
-                {(cu.email || bookings[0]?.customerEmail) && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
-                    <Mail size={10} className="shrink-0 text-gray-400" />
-                    <span className="truncate">{cu.email || bookings[0]?.customerEmail}</span>
-                  </div>
-                )}
-                {(cu.phone || bookings[0]?.customerPhone) && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
-                    <Phone size={10} className="shrink-0 text-gray-400" />
-                    <span>{cu.phone || bookings[0]?.customerPhone}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          {cu.lastLoginAt && (
-            <div className="mt-3 pt-3 border-t border-gray-50 flex items-center gap-2 text-[10px] text-gray-400">
-              <Clock size={10} />
-              <span>Last seen {timeAgo(cu.lastLoginAt)}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Stats row */}
-      {!loading && bookings.length > 0 && (
-        <div className="mx-4 mt-2.5 bg-gray-50 rounded-lg border border-gray-100">
-          <div className="flex items-center divide-x divide-gray-200">
-            <div className="flex-1 flex flex-col items-center py-2">
-              <span className="text-sm font-bold text-gray-900">{bookings.length}</span>
-              <span className="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Bookings</span>
-            </div>
-            <div className="flex-1 flex flex-col items-center py-2">
-              <span className="text-sm font-bold text-gray-900">{formatCurrency(stats.totalSpent)}</span>
-              <span className="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Total</span>
-            </div>
-            <div className="flex-1 flex flex-col items-center py-2">
-              <span className="text-sm font-bold text-gray-900">{formatCurrency(Math.round(stats.totalSpent / bookings.length))}</span>
-              <span className="text-[9px] text-gray-500 uppercase tracking-wider mt-0.5">Average</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Booking list */}
-      <div className="flex-1 overflow-y-auto">
-        {loading ? (
-          <div className="px-4 pt-4 space-y-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-3 bg-gray-50 rounded-lg p-3 animate-pulse">
-                <div className="w-10 h-10 rounded-lg bg-gray-200 shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-2.5 bg-gray-200 rounded w-2/3" />
-                  <div className="h-2 bg-gray-200 rounded w-1/3" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : bookings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center pt-16 text-center px-4">
-            <div className="w-12 h-12 rounded-xl bg-gray-50 flex items-center justify-center mb-3">
-              <Ticket size={20} className="text-gray-300" />
-            </div>
-            <p className="text-sm font-medium text-gray-600">No bookings yet</p>
-            <p className="text-xs text-gray-400 mt-0.5">Customer hasn't made any bookings</p>
-          </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {!customer ? (
+          <EmptyState
+            compact
+            icon={<Ticket size={22} />}
+            title="Customer not available"
+            description="We couldn't identify a customer in this conversation."
+          />
         ) : (
-          <div className="px-4 pt-4 pb-4 space-y-1">
-            <div className="flex items-center gap-1.5 mb-2 px-1">
-              <Ticket size={12} className="text-gray-400" />
-              <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-                {bookings.length} Booking{bookings.length !== 1 ? "s" : ""}
-              </span>
-            </div>
-
-            {bookings.map((booking) => {
-              const status = statusConfig[booking.status] || { label: booking.status, dot: "bg-gray-400", bg: "bg-gray-50", text: "text-gray-600" };
-              return (
-                <div
-                  key={booking.id}
-                  className="flex items-start gap-3 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors group"
-                  onClick={() => navigate('/stays/bookings')}
+          <>
+            <div className="rounded-card border border-hairline bg-surface p-4">
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-soft text-xl font-bold text-brand-ink"
                 >
-                  {/* Thumbnail */}
-                  <div className="w-10 h-10 rounded-lg shrink-0 overflow-hidden bg-gray-100 flex items-center justify-center">
-                    {booking.propertyPhoto ? (
-                      <OptimizedImage
-                        src={booking.propertyPhoto}
-                        width={40}
-                        className="w-full h-full object-cover"
-                        onError={(e) => { e.target.style.display = "none"; }} />
-                    ) : (
-                      <Ticket size={16} className="text-gray-300" />
+                  {(customer.name || "?").charAt(0).toUpperCase()}
+                  {customer.photoURL && (
+                    <OptimizedImage
+                      src={customer.photoURL}
+                      width={56}
+                      className="absolute inset-0 size-full object-cover"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                      }}
+                    />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-bold text-ink">
+                    {customer.name || customer.email || "Customer"}
+                  </p>
+                  <div className="mt-1 space-y-1">
+                    {email && (
+                      <p className="flex items-center gap-1.5 truncate text-sm text-muted">
+                        <Mail size={13} aria-hidden="true" className="shrink-0" />
+                        <span className="truncate">{email}</span>
+                      </p>
                     )}
-                  </div>
-
-                  {/* Content */}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-gray-900 truncate">{booking.propertyName || 'Property'}</p>
-
-                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium ${status.bg} ${status.text}`}>
-                        <span className={`w-1 h-1 rounded-full ${status.dot}`} />
-                        {status.label}
-                      </span>
-                      <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                        <Calendar size={9} />
-                        {formatDate(booking.from)}
-                      </span>
-                      <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                        <Hash size={9} />
-                        {booking.id}
-                      </span>
-                      <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                        <Users size={9} />
-                        {booking.guests}
-                      </span>
-                    </div>
-
-                    {/* Extra info row */}
-                    {booking.room && (
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[9px] text-gray-400 truncate">{booking.room}</span>
-                      </div>
+                    {phone && (
+                      <p className="flex items-center gap-1.5 text-sm text-muted">
+                        <Phone size={13} aria-hidden="true" className="shrink-0" />
+                        <span>{phone}</span>
+                      </p>
                     )}
-
-                    <span className="text-[11px] font-semibold text-gray-900 mt-1.5 block">{formatCurrency(booking.amount)}</span>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            </div>
+
+            {status === "loading" ? (
+              <div className="mt-4 space-y-2" role="status" aria-label="Loading customer reservations">
+                <Skeleton height={64} className="rounded-control" />
+                <Skeleton height={96} className="rounded-control" />
+                <Skeleton height={96} className="rounded-control" />
+              </div>
+            ) : status === "error" ? (
+              <ErrorState
+                compact
+                className="mt-2"
+                title="Couldn't load reservations"
+                description="Check your connection and try again."
+                onRetry={() => void bookingsQuery.refetch()}
+                retrying={bookingsQuery.isFetching}
+              />
+            ) : status === "unavailable" ? (
+              <UnavailableState compact className="mt-2" feature="Customer reservations" />
+            ) : (
+              <>
+                {bookings.length > 0 && (
+                  <div className="mt-3 grid grid-cols-3 divide-x divide-hairline overflow-hidden rounded-control border border-hairline bg-surface-soft">
+                    <Stat label="Reservations">{bookings.length}</Stat>
+                    <Stat label="Value">
+                      <Money amount={value} />
+                    </Stat>
+                    <Stat label="Average">
+                      <Money amount={average} />
+                    </Stat>
+                  </div>
+                )}
+
+                <div className="mt-4">
+                  <h3 className="mb-2 text-overline font-semibold uppercase tracking-wider text-muted">
+                    Reservations
+                  </h3>
+                  {bookings.length === 0 ? (
+                    <EmptyState
+                      compact
+                      icon={<Ticket size={22} />}
+                      title="No reservations yet"
+                      description="This customer hasn't booked a stay with you yet."
+                    />
+                  ) : (
+                    <ul className="space-y-2">
+                      {bookings.map((booking) => {
+                        const nights = nightsBetween(booking.from, booking.to);
+                        const reference = bookingReference(booking);
+                        return (
+                          <li key={booking.id}>
+                            <Link
+                              to={`/stays/bookings?bookingId=${booking.id}`}
+                              aria-label={`View reservation ${reference} at ${booking.propertyName}`}
+                              className="group flex items-start gap-3 rounded-control border border-hairline bg-surface p-3 transition-colors hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-control bg-surface-strong text-muted"
+                              >
+                                {booking.photo ? (
+                                  <OptimizedImage
+                                    src={booking.photo}
+                                    width={44}
+                                    className="size-full object-cover"
+                                    onError={(event) => {
+                                      event.currentTarget.style.display = "none";
+                                    }}
+                                  />
+                                ) : (
+                                  <Buildings size={18} />
+                                )}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-start justify-between gap-2">
+                                  <span className="truncate text-sm font-semibold text-ink">
+                                    {booking.propertyName || "Property"}
+                                  </span>
+                                  <ArrowUpRight
+                                    size={14}
+                                    aria-hidden="true"
+                                    className="mt-0.5 shrink-0 text-subtle transition-colors group-hover:text-brand-ink"
+                                  />
+                                </span>
+                                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <StatusBadge domain="booking" status={booking.status} size="sm" />
+                                  <span className="font-mono text-caption text-muted">{reference}</span>
+                                </span>
+                                <span className="mt-1 flex flex-wrap items-center gap-x-2 text-caption text-muted">
+                                  <span className="inline-flex items-center gap-1">
+                                    <CalendarBlank size={12} aria-hidden="true" />
+                                    {formatStayDateCompact(booking.from)}
+                                  </span>
+                                  {nights != null && <span>· {nightsLabel(nights)}</span>}
+                                  <span className="inline-flex items-center gap-1">
+                                    <Users size={12} aria-hidden="true" />
+                                    {booking.guests}
+                                  </span>
+                                </span>
+                                <span className="mt-1 flex items-center justify-between gap-2">
+                                  <span className="truncate text-caption text-muted">{booking.room || "Room"}</span>
+                                  <Money amount={booking.amount} className="shrink-0 text-sm font-bold text-ink" />
+                                </span>
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
+          </>
         )}
       </div>
-    </div>
+    </aside>
   );
 }

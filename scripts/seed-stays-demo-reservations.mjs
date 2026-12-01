@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One-time importer for the three seeded Stays demo reservations.
+ * One-time importer for the four seeded Stays demo reservations.
  *
  * It talks to the production API with a supplier access token, maps the demo
  * properties/rooms by name, creates the bookings, applies their statuses and
@@ -73,6 +73,18 @@ const DEMO_RESERVATIONS = [
     guests: 2,
     status: "Checked in",
     specialRequests: "[STAYS-DEMO-IMPORT]",
+  },
+  {
+    key: "efua-owusu",
+    guest: "Efua Owusu",
+    guestEmail: "efua.owusu@example.com",
+    propertyName: "Cape Coast Heritage Inn",
+    roomName: "Garden View Room",
+    checkIn: isoDate(-12),
+    checkOut: isoDate(-9),
+    guests: 2,
+    status: "Completed",
+    specialRequests: "Anniversary stay. [STAYS-DEMO-IMPORT]",
   },
 ];
 

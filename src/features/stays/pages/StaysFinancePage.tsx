@@ -188,6 +188,8 @@ function TablePagination({ pagination, page, onPageChange }: any) {
 export default function StaysFinancePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "earnings";
+  const focusPayoutRequestId = searchParams.get("payoutRequestId") || searchParams.get("payoutId");
+  const focusDisputeId = searchParams.get("disputeId");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -260,6 +262,40 @@ export default function StaysFinancePage() {
     setPrevResetKey(resetKey);
     setPage(1);
   }
+
+  useEffect(() => {
+    if (activeTab !== "payouts" || !focusPayoutRequestId || loading) return;
+    const byId = document.getElementById(`payout-request-${focusPayoutRequestId}`);
+    const byNumber = [...document.querySelectorAll("[data-payout-request]")].find(
+      (element) => element.getAttribute("data-payout-request") === focusPayoutRequestId,
+    );
+    const target = byId || byNumber;
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("ring-2", "ring-emerald-300", "bg-emerald-50");
+    const timer = window.setTimeout(() => {
+      target.classList.remove("ring-2", "ring-emerald-300", "bg-emerald-50");
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+      target.classList.remove("ring-2", "ring-emerald-300", "bg-emerald-50");
+    };
+  }, [activeTab, focusPayoutRequestId, loading, payoutRequests]);
+
+  useEffect(() => {
+    if (activeTab !== "refunds" || !focusDisputeId || loading) return;
+    const target = document.getElementById(`dispute-${focusDisputeId}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("ring-2", "ring-emerald-300", "bg-emerald-50");
+    const timer = window.setTimeout(() => {
+      target.classList.remove("ring-2", "ring-emerald-300", "bg-emerald-50");
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+      target.classList.remove("ring-2", "ring-emerald-300", "bg-emerald-50");
+    };
+  }, [activeTab, focusDisputeId, loading, disputes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1089,6 +1125,8 @@ export default function StaysFinancePage() {
                       {payoutRequests.map((r, i) => (
                         <motion.tr
                           key={r.id}
+                          id={`payout-request-${r.id}`}
+                          data-payout-request={r.requestNumber}
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: i * 0.03 }}
@@ -1218,6 +1256,7 @@ export default function StaysFinancePage() {
                           <Fragment key={d.id}>
                             <motion.tr
                               key={d.id}
+                              id={`dispute-${d.id}`}
                               initial={{ opacity: 0, y: 8 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ delay: i * 0.03 }}
