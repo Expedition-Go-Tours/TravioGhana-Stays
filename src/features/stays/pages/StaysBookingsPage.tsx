@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Button,
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import { Plus, RefreshCw, Search, SlidersHorizontal, Ticket, X } from "@/features/stays/icons";
 import { useTabParam } from "@/hooks/useTabParam";
+import { useTeamRole } from "@/hooks/useTeamRole";
 import { getErrorMessage } from "@/lib/errorHandler";
 import { queryStatus } from "@/lib/queryState";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ import {
   type BookingSort,
 } from "../components/bookings/bookingList";
 import { listProperties, listStaysBookings, STAYS_KEYS, updateBookingStatus } from "../api";
+import { getOrCreateStaysConversation } from "../customersApi";
 import { invalidateStaysNotifications } from "../notifications/hooks";
 import { bookingReference } from "../utils/reservationReference";
 import { formatStayDate } from "../utils/stayDates";
@@ -77,6 +79,9 @@ const DEMO_PROPERTY_COVERS: Record<string, string> = {
 
 export default function StaysBookingsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { hasPermission } = useTeamRole();
+  const canMessageCustomer = hasPermission("chat.respond");
   const [params, setParams] = useSearchParams();
   const [tab] = useTabParam("tab", BOOKING_TAB_VALUES, "all");
   const paramsKey = params.toString();
@@ -90,6 +95,7 @@ export default function StaysBookingsPage() {
   const [draftFilters, setDraftFilters] = useState<BookingFilters>(filters);
   const [createOpen, setCreateOpen] = useState(false);
   const [pending, setPending] = useState<{ id: string; status: string } | null>(null);
+  const [messagingBookingId, setMessagingBookingId] = useState<string | null>(null);
 
   const bookingsQuery = useQuery({
     queryKey: STAYS_KEYS.bookings(),
@@ -263,6 +269,27 @@ export default function StaysBookingsPage() {
     toast.success(`Reservation created for ${booking.guest}`);
     refreshAfterWrite();
     openBooking(booking.id);
+  };
+
+  /** Open the existing Customers thread for this reservation's guest. */
+  const handleMessageCustomer = async (booking: BookingListItem) => {
+    if (!booking.customerId || messagingBookingId) return;
+    setMessagingBookingId(booking.id);
+    try {
+      const conversation = await getOrCreateStaysConversation({
+        recipientId: booking.customerId,
+        stayBookingId: booking.id,
+        propertyId: booking.propertyId,
+      });
+      if (!conversation?.id) throw new Error("Conversation could not be opened");
+      navigate(`/stays/customers?conversation=${encodeURIComponent(conversation.id)}`);
+    } catch (error) {
+      toast.error(
+        getErrorMessage(error) || "We couldn't start a conversation with this customer.",
+      );
+    } finally {
+      setMessagingBookingId(null);
+    }
   };
 
   /* ── Render ────────────────────────────────────────────────────────────── */
@@ -478,6 +505,9 @@ export default function StaysBookingsPage() {
                             booking={booking}
                             onAction={(row, action) => statusMutation.mutateAsync({ booking: row, action })}
                             pendingStatus={pending?.id === booking.id ? pending.status : null}
+                            canMessageCustomer={canMessageCustomer && Boolean(booking.customerId)}
+                            messagePending={messagingBookingId === booking.id}
+                            onMessageCustomer={() => void handleMessageCustomer(booking)}
                           />
                         </motion.div>
                       )}

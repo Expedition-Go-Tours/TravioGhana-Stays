@@ -338,6 +338,40 @@ describe('bookings', () => {
   });
 });
 
+describe('customer conversations', () => {
+  it('reuses an existing customer thread', async () => {
+    const conversation = await staysMock.getOrCreateConversation({
+      recipientId: 'guest-1',
+      stayBookingId: 'TG-S-20493',
+      propertyId: 'p1',
+    });
+    expect(conversation.id).toBe('conv-1');
+  });
+
+  it('creates a thread for a linked booking with no existing conversation', async () => {
+    const created = await staysMock.getOrCreateConversation({
+      recipientId: 'guest-5',
+      stayBookingId: 'TG-S-20601',
+      propertyId: 'p1',
+    });
+
+    expect(created).toMatchObject({
+      type: 'SUPPLIER_CUSTOMER',
+      stayBookingId: 'TG-S-20601',
+      propertyId: 'p1',
+    });
+    expect(created.participants.some((participant) => participant.user.name === 'Ama Serwaa')).toBe(true);
+
+    const again = await staysMock.getOrCreateConversation({
+      recipientId: 'guest-5',
+      stayBookingId: 'TG-S-20601',
+      propertyId: 'p1',
+    });
+    expect(again.id).toBe(created.id);
+    expect((await staysMock.listConversations()).some((conversation) => conversation.id === created.id)).toBe(true);
+  });
+});
+
 describe('draft persistence', () => {
   it('keeps a created draft through a reload', async () => {
     const created = await staysMock.createProperty({ name: 'Persisted Draft', city: 'Accra' });

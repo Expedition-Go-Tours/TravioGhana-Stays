@@ -33,7 +33,8 @@ async function pickDate(page: Page, scope: Locator, label: string, iso: string) 
   for (let step = 0; step < Math.abs(months); step += 1) {
     await calendar.getByRole('button', { name: nav }).click();
   }
-  await calendar.getByRole('button', { name: format(target, 'PPPP') }).click();
+  // A target that is today is announced as "Today, <date>".
+  await calendar.getByRole('button', { name: new RegExp(format(target, 'PPPP')) }).click();
   await expect(page.locator('[role="dialog"][aria-label="Choose date"]')).toHaveCount(0);
 }
 

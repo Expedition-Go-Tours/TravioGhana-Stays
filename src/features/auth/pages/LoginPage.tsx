@@ -17,7 +17,9 @@ import { useSupplierLogin } from "@/features/auth/hooks/useSupplierLogin";
 import { GoogleOAuthProvider, useGoogleOneTapLogin } from "@react-oauth/google";
 import { getLoginErrorMessage, loginWithGoogleOneTap } from "@/features/auth/api";
 import config from "@/config";
+import { useThemeStore } from "@/stores/themeStore";
 import supplierLoginImage from "@/assets/supplier_login.jpg";
+import logoSrc from "@/assets/TravioGhana_Logo.svg";
 
 const googleClientId = config.google.clientId;
 
@@ -53,6 +55,7 @@ const stagger = {
 
 export default function LoginPage() {
   const { completeLoginWithEmail, completeLoginFromToken, loading, error, setError } = useSupplierLogin();
+  const resolvedTheme = useThemeStore((state) => state.resolved);
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get("redirect");
 
@@ -225,6 +228,19 @@ export default function LoginPage() {
         {/* Form panel */}
         <div className="flex flex-1 items-center justify-center p-6 sm:p-8 lg:p-12">
           <div className="w-full max-w-md">
+            <div className="mb-8 flex justify-center">
+              <img
+                src={logoSrc}
+                alt="TravioGhana"
+                width={2076}
+                height={450}
+                className="h-auto w-[176px] sm:w-[196px]"
+                style={{
+                  filter: resolvedTheme === "dark" ? "brightness(0) invert(1)" : undefined,
+                }}
+              />
+            </div>
+
             {/* Mobile heading */}
             <div className="mb-6 lg:hidden">
               <h2 className="text-xl font-bold text-slate-800">Sign in</h2>

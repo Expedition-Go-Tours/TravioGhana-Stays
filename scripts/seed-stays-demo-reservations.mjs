@@ -107,6 +107,50 @@ async function request(path, { method = "GET", body } = {}) {
 
 const normalize = (value) => String(value || "").trim().toLowerCase();
 
+/**
+ * The API only accepts the same transitions the dashboard offers, so a demo
+ * row that starts as New has to walk through Confirmed before it can be
+ * checked in or completed.
+ */
+const STATUS_TRANSITIONS = {
+  New: ["Confirmed", "Cancelled"],
+  Confirmed: ["Checked in", "Cancelled", "No-show"],
+  "Checked in": ["Completed"],
+  Completed: [],
+  Cancelled: [],
+  "No-show": [],
+};
+
+function statusPath(from, to) {
+  if (from === to) return [];
+  const queue = [[from]];
+  const seen = new Set([from]);
+  while (queue.length) {
+    const path = queue.shift();
+    const current = path[path.length - 1];
+    for (const next of STATUS_TRANSITIONS[current] || []) {
+      if (seen.has(next)) continue;
+      const candidate = [...path, next];
+      if (next === to) return candidate;
+      seen.add(next);
+      queue.push(candidate);
+    }
+  }
+  return null;
+}
+
+async function applyStatus(bookingId, from, to) {
+  const path = statusPath(from, to);
+  if (!path) throw new Error(`Cannot move a booking from ${from} to ${to}`);
+  for (const status of path) {
+    await request(`${S}/bookings/${bookingId}/status`, {
+      method: "PATCH",
+      body: { status },
+    });
+  }
+  return path;
+}
+
 async function main() {
   const propertiesPayload = await request(`${S}/properties`);
   const properties = propertiesPayload?.data?.properties || [];
@@ -140,11 +184,31 @@ async function main() {
       (row) =>
         normalize(row.guest) === normalize(reservation.guest) &&
         row.propertyId === property.id &&
-        (String(row.note || "").includes("STAYS-DEMO-IMPORT") ||
+        (String(row.specialRequests || row.note || "").includes("STAYS-DEMO-IMPORT") ||
           normalize(row.room) === normalize(reservation.roomName)),
     );
     if (existing) {
-      console.log(`SKIP  ${reservation.guest}: already imported as ${existing.id}`);
+      const currentStatus = existing.status || "New";
+      const path = statusPath(currentStatus, reservation.status);
+      if (!path) {
+        throw new Error(
+          `Existing booking ${existing.id} for ${reservation.guest} is ${currentStatus}; cannot move it to ${reservation.status}`,
+        );
+      }
+      if (!LIVE) {
+        console.log(
+          path.length
+            ? `PLAN  ${reservation.guest}: already imported as ${existing.id}, status ${currentStatus} → ${path.join(" → ")}`
+            : `SKIP  ${reservation.guest}: already imported as ${existing.id}`,
+        );
+      } else if (path.length) {
+        await applyStatus(existing.id, currentStatus, reservation.status);
+        console.log(
+          `STATUS ${reservation.guest}: ${currentStatus} → ${path.join(" → ")} (${existing.id})`,
+        );
+      } else {
+        console.log(`SKIP  ${reservation.guest}: already imported as ${existing.id}`);
+      }
       created.push({ reservation, booking: existing, skipped: true });
       continue;
     }
@@ -162,8 +226,10 @@ async function main() {
     };
 
     if (!LIVE) {
+      const path = statusPath("New", reservation.status);
+      if (!path) throw new Error(`Cannot move a new booking to ${reservation.status}`);
       console.log(
-        `PLAN  ${reservation.guest}: ${property.name} / ${room.name} ${reservation.checkIn} → ${reservation.checkOut} · ${reservation.guests} guest(s) · ${reservation.status}`,
+        `PLAN  ${reservation.guest}: ${property.name} / ${room.name} ${reservation.checkIn} → ${reservation.checkOut} · ${reservation.guests} guest(s) · ${reservation.status}${path.length ? ` (New → ${path.join(" → ")})` : ""}`,
       );
       continue;
     }
@@ -172,12 +238,7 @@ async function main() {
     const booking = createPayload?.data?.booking;
     if (!booking?.id) throw new Error(`No booking returned for ${reservation.guest}`);
 
-    if (reservation.status !== "New") {
-      await request(`${S}/bookings/${booking.id}/status`, {
-        method: "PATCH",
-        body: { status: reservation.status },
-      });
-    }
+    await applyStatus(booking.id, "New", reservation.status);
 
     console.log(`CREATE ${reservation.guest}: ${booking.id} / ${booking.reference || booking.bookingNumber || "no reference"}`);
     created.push({ reservation, booking, skipped: false });

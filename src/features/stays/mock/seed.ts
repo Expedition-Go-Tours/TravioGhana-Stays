@@ -514,6 +514,7 @@ export const seedStays: StaysMockDb = {
       id: "TG-S-20601",
       reference: "TRS-842013-012",
       guest: "Ama Serwaa",
+      customerId: "guest-5",
       guestEmail: "ama.serwaa@example.com",
       guestPhone: "+233 24 555 0101",
       propertyId: "p1",

@@ -436,6 +436,8 @@ export type Conversation = {
   unreadCount: number;
   /** Which property the guest is messaging about, when the API knows. */
   propertyId?: string | null;
+  /** Reservation this thread was started from, when known. */
+  stayBookingId?: string | null;
   participants: { userId: string; user: ChatUser; lastReadAt: ISODateTime | null }[];
   /** List responses carry only the latest message; the thread endpoint carries the rest. */
   messages: Message[];

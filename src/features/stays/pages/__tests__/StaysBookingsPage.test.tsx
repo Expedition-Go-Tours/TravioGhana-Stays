@@ -14,6 +14,11 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
+const role = vi.hoisted(() => ({ canChat: true }));
+vi.mock("@/hooks/useTeamRole", () => ({
+  useTeamRole: () => ({ hasPermission: () => role.canChat }),
+}));
+
 vi.mock("../../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api")>();
   return {
@@ -70,6 +75,7 @@ function renderPage(initial = "/stays/bookings") {
               </>
             }
           />
+          <Route path="/stays/customers" element={<Location />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -100,12 +106,14 @@ async function pickDate(
   for (let step = 0; step < Math.abs(months); step += 1) {
     await user.click(within(calendar).getByRole("button", { name: nav }));
   }
-  await user.click(within(calendar).getByRole("button", { name: format(target, "PPPP") }));
+  // A target that is today is announced as "Today, <date>".
+  await user.click(within(calendar).getByRole("button", { name: new RegExp(format(target, "PPPP")) }));
 }
 
 beforeEach(() => {
   staysMock.reset();
   vi.clearAllMocks();
+  role.canChat = true;
 });
 
 describe("StaysBookingsPage", () => {
@@ -277,6 +285,50 @@ describe("StaysBookingsPage", () => {
     expect(toast.success).toHaveBeenCalledWith("Reservation confirmed");
     const stored = (await staysMock.listBookings()).find((booking) => booking.id === "TG-S-20494");
     expect(stored?.status).toBe("Confirmed");
+  });
+
+  it("opens the existing Customers thread from the reservation sheet", async () => {
+    const user = userEvent.setup();
+    renderPage("/stays/bookings?bookingId=TG-S-20493");
+    const panel = await screen.findByRole("region", { name: "Reservation details for Sarah Johnson" });
+
+    await user.click(within(panel).getByRole("button", { name: "Message the customer" }));
+
+    await waitFor(() => expect(search().get("conversation")).toBe("conv-1"));
+  });
+
+  it("creates a Customers thread when the customer has none yet", async () => {
+    const user = userEvent.setup();
+    renderPage("/stays/bookings?bookingId=TG-S-20601");
+    const panel = await screen.findByRole("region", { name: "Reservation details for Ama Serwaa" });
+
+    await user.click(within(panel).getByRole("button", { name: "Message the customer" }));
+
+    await waitFor(() => expect(search().get("conversation")).toMatch(/^conv-/));
+    const conversations = await staysMock.listConversations();
+    expect(
+      conversations.some(
+        (conversation) =>
+          conversation.id === search().get("conversation") &&
+          conversation.participants.some((participant) => participant.user.name === "Ama Serwaa"),
+      ),
+    ).toBe(true);
+  });
+
+  it("hides messaging for unlinked guests and members without chat permission", async () => {
+    renderPage("/stays/bookings?bookingId=TG-S-20602");
+    const unlinked = await screen.findByRole("region", { name: "Reservation details for Kofi Boateng" });
+    expect(within(unlinked).queryByRole("button", { name: "Message the customer" })).toBeNull();
+
+    const { unmount } = renderPage("/stays/bookings?bookingId=TG-S-20493");
+    const linked = await screen.findByRole("region", { name: "Reservation details for Sarah Johnson" });
+    expect(within(linked).getByRole("button", { name: "Message the customer" })).toBeTruthy();
+    unmount();
+
+    role.canChat = false;
+    renderPage("/stays/bookings?bookingId=TG-S-20493");
+    const forbidden = await screen.findByRole("region", { name: "Reservation details for Sarah Johnson" });
+    expect(within(forbidden).queryByRole("button", { name: "Message the customer" })).toBeNull();
   });
 
   it("reveals the whole reservation from the card caret", async () => {

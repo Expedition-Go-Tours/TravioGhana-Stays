@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -8,18 +8,35 @@ import PropertyPreviewPage from "../PropertyPreviewPage";
 import { staysMock } from "../../mock/store";
 import { TeamRoleContext } from "@/contexts/teamRoleContext";
 
-beforeEach(() => staysMock.reset());
+/** `useBreakpoint("md")`: true = tablet/desktop, false = phone (the setup default). */
+function setWide(wide) {
+  vi.mocked(window.matchMedia).mockImplementation((query) => ({
+    matches: wide,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
+
+beforeEach(() => {
+  staysMock.reset();
+  setWide(false);
+});
 
 function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderPage(initialEntry = "/stays/properties/p1") {
+function renderPage(initialEntry = "/stays/properties/p1", { canEdit = true } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <TeamRoleContext.Provider value={{ hasPermission: () => true, loading: false }}>
+      <TeamRoleContext.Provider value={{ hasPermission: () => canEdit, loading: false }}>
         <MemoryRouter initialEntries={[initialEntry]}>
           <LocationProbe />
           <Routes>
@@ -73,5 +90,35 @@ describe("PropertyPreviewPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("location").textContent).toBe("/stays/properties/build/p1");
     });
+  });
+
+  it("pins Edit listing to a bottom bar on a phone", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("heading", { name: "Akwaaba Coast Hotel" });
+
+    const bar = screen.getByTestId("edit-listing-bar");
+    expect(screen.getAllByRole("button", { name: "Edit listing" })).toHaveLength(1);
+    await user.click(within(bar).getByRole("button", { name: "Edit listing" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toBe("/stays/properties/build/p1");
+    });
+  });
+
+  it("shows no Edit listing bar to a viewer who cannot manage the property", async () => {
+    renderPage("/stays/properties/p1", { canEdit: false });
+    await screen.findByRole("heading", { name: "Akwaaba Coast Hotel" });
+
+    expect(screen.queryByTestId("edit-listing-bar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit listing" })).toBeNull();
+  });
+
+  it("keeps Edit listing in the page header on tablet and desktop", async () => {
+    setWide(true);
+    renderPage();
+    await screen.findByRole("heading", { name: "Akwaaba Coast Hotel" });
+
+    expect(screen.queryByTestId("edit-listing-bar")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Edit listing" })).toHaveLength(1);
   });
 });

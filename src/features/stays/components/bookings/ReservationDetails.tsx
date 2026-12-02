@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button, ConfirmDialog, Money } from "@/components/ui";
-import { EnvelopeSimple, Phone } from "@/features/stays/icons";
+import { Chat, EnvelopeSimple, Phone } from "@/features/stays/icons";
 import type { BookingListItem, CurrencyCode } from "@/types/stays";
 import { bookingReference } from "../../utils/reservationReference";
 import { formatStayDate, nightsBetween, nightsLabel } from "../../utils/stayDates";
@@ -14,6 +14,11 @@ type Props = {
   onAction: (booking: BookingListItem, action: BookingAction) => Promise<unknown>;
   /** The status the booking is being moved to, while a change is saving. */
   pendingStatus: string | null;
+  /** The guest has a linked customer account and the member can message it. */
+  canMessageCustomer?: boolean;
+  /** A conversation is being opened. */
+  messagePending?: boolean;
+  onMessageCustomer?: () => void;
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -38,7 +43,16 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * The full reservation record, rendered inline below its card. Clicking inside
  * must not toggle the card, so the root stops propagation.
  */
-export function ReservationDetails({ id, booking, currency, onAction, pendingStatus }: Props) {
+export function ReservationDetails({
+  id,
+  booking,
+  currency,
+  onAction,
+  pendingStatus,
+  canMessageCustomer = false,
+  messagePending = false,
+  onMessageCustomer,
+}: Props) {
   const [confirming, setConfirming] = useState<BookingAction | null>(null);
   const actions = actionsFor(booking.status);
   const forward = actions.filter((action) => !action.destructive);
@@ -139,9 +153,26 @@ export function ReservationDetails({ id, booking, currency, onAction, pendingSta
             </dl>
           </Section>
 
-          {(booking.guestEmail || booking.guestPhone) && (
-            <Section title="Guest contact">
+          {(booking.guestEmail || booking.guestPhone || canMessageCustomer) && (
+            <Section title="Guest communication">
               <div className="flex flex-col gap-1">
+                {canMessageCustomer && onMessageCustomer && (
+                  <Button
+                    variant="link"
+                    className="min-h-11 justify-start px-1"
+                    loading={messagePending}
+                    onClick={onMessageCustomer}
+                  >
+                    {messagePending ? (
+                      "Opening conversation…"
+                    ) : (
+                      <>
+                        <Chat size={18} aria-hidden="true" />
+                        Message the customer
+                      </>
+                    )}
+                  </Button>
+                )}
                 {booking.guestEmail && (
                   <a
                     href={`mailto:${booking.guestEmail}`}

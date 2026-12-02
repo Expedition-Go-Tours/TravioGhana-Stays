@@ -93,6 +93,18 @@ export {
   Globe,
   Flag,
   Target,
+  Couch,
+  Car,
+
+  // House rules and guests
+  SignIn,
+  Cigarette,
+  Confetti,
+  PawPrint,
+  Baby,
+  BabyCarriage,
+  Coffee,
+  Translate,
 
   // Dates and time
   Calendar,

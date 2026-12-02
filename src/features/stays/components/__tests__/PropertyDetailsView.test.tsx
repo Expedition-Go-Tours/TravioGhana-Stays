@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PropertyDetailsView from "../PropertyDetailsView";
 
@@ -122,8 +122,39 @@ function renderView({ canEdit = true, onEdit = vi.fn(), overrides = {} } = {}) {
   return { onEdit };
 }
 
+/**
+ * Force matchMedia so `useBreakpoint("md")` reports a tablet/desktop (true) or
+ * phone (false) viewport. The global test setup defaults to phone.
+ */
+function setWide(wide) {
+  vi.mocked(window.matchMedia).mockImplementation((query) => ({
+    matches: wide,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+}
+
+/** Touch lists on both events: Radix's scroll lock also reads them. */
+function swipe(target, fromX, toX) {
+  const start = [{ clientX: fromX, clientY: 200 }];
+  const end = [{ clientX: toX, clientY: 200 }];
+  fireEvent.touchStart(target, { touches: start, targetTouches: start, changedTouches: start });
+  fireEvent.touchEnd(target, { touches: [], targetTouches: [], changedTouches: end });
+}
+
+const sectionFor = (title) =>
+  screen.getByRole("heading", { level: 3, name: title }).closest("section");
+
+beforeEach(() => setWide(false));
+
 describe("PropertyDetailsView", () => {
   it("shows the full property details", () => {
+    setWide(true);
     renderView();
 
     expect(screen.getByText("A quiet base near the coast")).toBeTruthy();
@@ -153,7 +184,7 @@ describe("PropertyDetailsView", () => {
     const overview = within(heading.closest("section"));
 
     expect(heading.querySelector("svg")).toBeNull();
-    expect(overview.getAllByTestId("overview-fact-icon")).toHaveLength(6);
+    expect(overview.getAllByTestId("fact-icon")).toHaveLength(6);
     expect(overview.getByText("Live")).toBeTruthy();
     expect(overview.getByText("Individual rooms")).toBeTruthy();
     expect(overview.getByText("Guests")).toBeTruthy();
@@ -194,7 +225,8 @@ describe("PropertyDetailsView", () => {
     expect(amenities).toBe(rooms + 1);
   });
 
-  it("renders the five-photo mosaic and browses it in the lightbox", async () => {
+  it("renders the five-photo mosaic and browses it in the lightbox on tablet and desktop", async () => {
+    setWide(true);
     const user = userEvent.setup();
     renderView({ overrides: { photos: FIVE_PHOTOS } });
 
@@ -225,7 +257,8 @@ describe("PropertyDetailsView", () => {
     });
   });
 
-  it("uses a simple grid and opens the lightbox for fewer than five photos", async () => {
+  it("uses a simple grid and opens the lightbox for fewer than five photos on tablet and desktop", async () => {
+    setWide(true);
     const user = userEvent.setup();
     renderView();
 
@@ -250,6 +283,7 @@ describe("PropertyDetailsView", () => {
   });
 
   it("deep-links every edit action to its builder step", async () => {
+    setWide(true);
     const user = userEvent.setup();
     const { onEdit } = renderView();
 
@@ -316,5 +350,149 @@ describe("PropertyDetailsView", () => {
     expect(screen.getByText("No languages selected.")).toBeTruthy();
     expect(screen.getByText("No host profile provided yet.")).toBeTruthy();
     expect(screen.getByText("No address provided yet.")).toBeTruthy();
+  });
+
+  it.each([
+    ["Photos", 0],
+    ["Overview", 6],
+    ["About this property", 0],
+    ["Listing and booking settings", 8],
+    // 7 room facts (weekend differs from weekday) + the Rate plans heading.
+    ["Rooms", 8],
+    // Amenities, Services and Languages headings + Breakfast and Parking.
+    ["Amenities and services", 5],
+    // Bedroom 1 + living room; no beds in other spaces.
+    ["Where guests sleep", 2],
+    ["Pricing and rate-plan settings", 6],
+    ["Availability", 4],
+    ["House rules", 7],
+    // Property and host blurbs; the neighbourhood is not included.
+    ["Host profile", 2],
+    // Address + map pin (differs from the address).
+    ["Location", 2],
+  ])("gives every labelled field in %s an icon tile", (title, count) => {
+    setWide(true);
+    renderView();
+
+    expect(within(sectionFor(title)).queryAllByTestId("fact-icon")).toHaveLength(count);
+  });
+
+  it("lists each sleeping space as its own row", () => {
+    setWide(true);
+    renderView({ overrides: { sleeping: { bedrooms: [{ id: "b1", name: "Bedroom 1", doubleBeds: 1 }], livingRoomBeds: 2, otherSpacesBeds: 1 } } });
+
+    const sleeping = within(sectionFor("Where guests sleep"));
+    expect(sleeping.getByText("Bedroom 1")).toBeTruthy();
+    expect(sleeping.getByText("1 double bed")).toBeTruthy();
+    expect(sleeping.getByText("Living room")).toBeTruthy();
+    expect(sleeping.getByText("2 beds")).toBeTruthy();
+    expect(sleeping.getByText("Other spaces")).toBeTruthy();
+    expect(sleeping.getByText("1 bed")).toBeTruthy();
+  });
+
+  describe("on tablet and desktop", () => {
+    it("shows every section open with no collapse toggles", () => {
+      setWide(true);
+      renderView();
+
+      expect(screen.queryAllByRole("button", { expanded: false })).toHaveLength(0);
+      expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0);
+      expect(screen.getByRole("link", { name: /Open in Google Maps/ })).toBeVisible();
+    });
+  });
+
+  describe("on a phone", () => {
+    it("keeps Photos and Overview open and collapses every other section", () => {
+      renderView();
+
+      for (const title of ["Photos", "Overview"]) {
+        expect(within(sectionFor(title)).queryByRole("button", { name: title })).toBeNull();
+      }
+
+      const collapsed = [
+        "About this property",
+        "Listing and booking settings",
+        "Rooms",
+        "Amenities and services",
+        "Where guests sleep",
+        "Pricing and rate-plan settings",
+        "Availability",
+        "House rules",
+        "Host profile",
+        "Location",
+      ];
+      for (const title of collapsed) {
+        expect(screen.getByRole("button", { name: title })).toHaveAttribute("aria-expanded", "false");
+      }
+      expect(screen.queryByRole("link", { name: /Open in Google Maps/ })).toBeNull();
+    });
+
+    it("expands and collapses a section from its header", async () => {
+      const user = userEvent.setup();
+      renderView();
+
+      const toggle = screen.getByRole("button", { name: "House rules" });
+      const body = document.getElementById(toggle.getAttribute("aria-controls"));
+      expect(body).not.toBeVisible();
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(body).toBeVisible();
+      expect(within(body).getByText("No smoking")).toBeVisible();
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(body).not.toBeVisible();
+    });
+
+    it("keeps the section pencil usable while the section is collapsed", async () => {
+      const user = userEvent.setup();
+      const { onEdit } = renderView();
+
+      expect(screen.getByRole("button", { name: "House rules" })).toHaveAttribute("aria-expanded", "false");
+      await user.click(screen.getByRole("button", { name: "Edit house rules" }));
+      expect(onEdit).toHaveBeenLastCalledWith(
+        "/stays/properties/build/prop-1?section=property-setup&step=house-rules",
+      );
+    });
+
+    it("renders edit actions as 44px pencils whose text only shows from md", () => {
+      renderView();
+
+      const edit = screen.getByRole("button", { name: "Edit photos" });
+      expect(edit).toHaveClass("h-11", "w-11");
+      expect(within(edit).getByText("Edit")).toHaveClass("hidden", "md:inline");
+    });
+
+    it("swipes through photos in a carousel and opens the tapped one", async () => {
+      const user = userEvent.setup();
+      renderView({ overrides: { photos: FIVE_PHOTOS } });
+
+      const carousel = screen.getByRole("region", { name: "Property photos" });
+      expect(within(carousel).getAllByRole("button", { name: /Open photo/ })).toHaveLength(5);
+      expect(screen.queryByRole("button", { name: "View all 5 photos" })).toBeNull();
+      expect(screen.getByTestId("preview-main-photo")).toHaveAttribute("src", FIVE_PHOTOS[0]);
+      expect(screen.getByTestId("photo-carousel-counter")).toHaveTextContent("1 / 5");
+
+      const track = screen.getByTestId("photo-carousel-track");
+      Object.defineProperty(track, "clientWidth", { configurable: true, value: 320 });
+      track.scrollLeft = 640;
+      fireEvent.scroll(track);
+      expect(screen.getByTestId("photo-carousel-counter")).toHaveTextContent("3 / 5");
+
+      await user.click(within(carousel).getByRole("button", { name: "Open photo 3" }));
+      const dialog = await screen.findByRole("dialog", { name: /Photos of Akwaaba Coast Hotel/i });
+      expect(within(dialog).getByText("3 / 5")).toBeTruthy();
+
+      swipe(dialog, 300, 100);
+      expect(within(dialog).getByText("4 / 5")).toBeTruthy();
+
+      swipe(dialog, 100, 300);
+      expect(within(dialog).getByText("3 / 5")).toBeTruthy();
+
+      // A short drag is a tap, not a swipe.
+      swipe(dialog, 200, 180);
+      expect(within(dialog).getByText("3 / 5")).toBeTruthy();
+    });
   });
 });

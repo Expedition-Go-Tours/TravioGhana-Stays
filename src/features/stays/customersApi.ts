@@ -25,6 +25,25 @@ export async function listStaysConversations() {
   return res.data?.data?.conversations || [];
 }
 
+/** Get or create the Stays thread for a reservation's linked customer. */
+export async function getOrCreateStaysConversation({ recipientId, stayBookingId, propertyId }) {
+  if (staysUsesMockData) {
+    return staysMock.getOrCreateConversation({ recipientId, stayBookingId, propertyId });
+  }
+  const res = await api.post(
+    `${BASE}/conversations`,
+    {
+      recipientId,
+      stayBookingId,
+      propertyId,
+      type: "SUPPLIER_CUSTOMER",
+      domain: "stays",
+    },
+    requestConfig,
+  );
+  return res.data?.data?.conversation;
+}
+
 export async function listStaysConversationMessages(conversationId, cursor, limit = 50) {
   if (staysUsesMockData) {
     return staysMock.listConversationMessages({ conversationId, cursor, limit });

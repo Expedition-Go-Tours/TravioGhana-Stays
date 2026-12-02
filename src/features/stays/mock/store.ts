@@ -1259,6 +1259,81 @@ export const staysMock = {
   },
 
   // ── Customers (conversations) ─────────────────────────────────────────
+  async getOrCreateConversation({ recipientId, stayBookingId } = {}) {
+    await delay();
+    if (!recipientId) throw new Error("recipientId is required");
+    if (!stayBookingId) throw new Error("stayBookingId is required");
+
+    const booking = db.bookings.find((row) => row.id === stayBookingId);
+    if (!booking) throw new Error("Reservation not found");
+    if (!booking.customerId || booking.customerId !== recipientId) {
+      throw new Error("This reservation is not linked to a customer account");
+    }
+
+    const conversations = db.conversations || [];
+    const supplierId = "stays-supplier";
+    const existing = conversations.find(
+      (conversation) =>
+        conversation.type === "SUPPLIER_CUSTOMER" &&
+        conversation.participants.some((participant) => participant.userId === supplierId) &&
+        conversation.participants.some((participant) => participant.userId === recipientId),
+    );
+
+    if (existing) {
+      let changed = false;
+      if (booking.propertyId && !existing.propertyId) {
+        existing.propertyId = booking.propertyId;
+        changed = true;
+      }
+      if (stayBookingId && !existing.stayBookingId) {
+        existing.stayBookingId = stayBookingId;
+        changed = true;
+      }
+      if (changed) persist();
+      return clone(existing);
+    }
+
+    const knownCustomer = conversations
+      .flatMap((conversation) => conversation.participants || [])
+      .find((participant) => participant.userId === recipientId)?.user;
+    const customer = knownCustomer || (booking
+      ? {
+          id: recipientId,
+          name: booking.guest,
+          email: booking.guestEmail,
+          phone: booking.guestPhone,
+          roles: ["customer"],
+        }
+      : null);
+    if (!customer) throw new Error("Customer not found");
+
+    const now = new Date().toISOString();
+    const conversation = {
+      id: uid("conv"),
+      type: "SUPPLIER_CUSTOMER",
+      propertyId: booking.propertyId || null,
+      stayBookingId: stayBookingId || null,
+      updatedAt: now,
+      unreadCount: 0,
+      participants: [
+        {
+          userId: supplierId,
+          user: { id: supplierId, name: "Akwaaba Coast Hotel", roles: ["supplier"] },
+          lastReadAt: now,
+        },
+        {
+          userId: recipientId,
+          user: customer,
+          lastReadAt: null,
+        },
+      ],
+      messages: [],
+    };
+    db.conversations = [conversation, ...conversations];
+    persist();
+    return clone(conversation);
+  },
+
   async listConversations() {
     await delay();
     return clone(
