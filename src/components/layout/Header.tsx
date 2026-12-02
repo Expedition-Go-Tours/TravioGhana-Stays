@@ -6,6 +6,7 @@ import SearchDropdown from "@/components/layout/SearchDropdown";
 import { useSidebarStore } from "@/stores/sidebarStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useThemeStore, type ThemeMode } from "@/stores/themeStore";
+import { brandLogoFilter } from "@/lib/brandLogo";
 import { useTeamRole } from "@/hooks/useTeamRole";
 import { describeRoles } from "@/config/teamRoles";
 import { cn } from "@/lib/utils";
@@ -81,7 +82,7 @@ export default function Header() {
           <img
             src={logoSrc}
             alt="TravioGhana — Stays dashboard home"
-            style={{ filter: resolvedTheme === "dark" ? "brightness(1.55) saturate(1.15)" : undefined }}
+            style={{ filter: brandLogoFilter(resolvedTheme) }}
             className="h-auto w-[108px] sm:w-[140px] lg:w-[160px]"
           />
         </Link>

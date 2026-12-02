@@ -129,7 +129,9 @@ function normalizeDashboard(data?: DashboardSummary): {
 
   const rawToday: Partial<DashboardHappeningToday> = data.happeningToday ?? {};
   const happeningToday: DashboardHappeningToday = {
-    reservations: number(rawToday.reservations ?? data.stats?.newReservations),
+    reservations: number(
+      rawToday.reservations ?? data.cancellation?.total ?? data.stats?.newReservations,
+    ),
     arrivals: number(rawToday.arrivals ?? data.stats?.upcomingArrivals),
     departures: number(rawToday.departures),
     reviews: number(rawToday.reviews),

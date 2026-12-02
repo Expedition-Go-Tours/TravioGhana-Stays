@@ -26,7 +26,7 @@ describe('dashboard aggregates', () => {
       draftProperties: 0,
     });
     expect(data.happeningToday).toEqual({
-      reservations: 2,
+      reservations: 15,
       arrivals: 1,
       departures: 1,
       reviews: 2,

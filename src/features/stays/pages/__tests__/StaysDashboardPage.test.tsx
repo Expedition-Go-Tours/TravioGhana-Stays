@@ -174,12 +174,12 @@ describe("StaysDashboardPage — operations homepage", () => {
     );
 
     await screen.findByRole("region", { name: "Happening today" });
-    expect(within(stat(/Reservations/)).getByText("2")).toBeTruthy();
+    expect(within(stat(/Total reservations/)).getByText("15")).toBeTruthy();
     expect(within(stat(/Arrivals/)).getByText("1")).toBeTruthy();
     expect(within(stat(/Departures/)).getByText("1")).toBeTruthy();
     expect(within(stat(/Reviews/)).getByText("2")).toBeTruthy();
     expect(within(stat(/Cancellations/)).getByText("1")).toBeTruthy();
-    expect(stat(/Reservations/).getAttribute("href")).toBe("/stays/bookings");
+    expect(stat(/Total reservations/).getAttribute("href")).toBe("/stays/bookings");
     expect(stat(/Reviews/).getAttribute("href")).toBe("/stays/reviews");
     expect(stat(/Cancellations/).getAttribute("href")).toBe("/stays/cancellation");
   });
@@ -521,7 +521,7 @@ describe("StaysDashboardPage — operations homepage", () => {
     const today = await screen.findByRole("region", { name: "Happening today" });
     // Cancellation is open to every role; bookings and reviews are not.
     expect(within(today).getByRole("link", { name: /Cancellations/ })).toBeTruthy();
-    expect(within(today).queryByRole("link", { name: /Reservations/ })).toBeNull();
+    expect(within(today).queryByRole("link", { name: /Total reservations/ })).toBeNull();
     expect(within(today).queryByRole("link", { name: /Reviews/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Add new property/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /document to review/ })).toBeNull();

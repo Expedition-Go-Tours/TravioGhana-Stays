@@ -683,7 +683,7 @@ export const staysMock = {
       .slice(0, 5);
 
     const happeningToday = {
-      reservations: active.filter((b) => isToday(b.createdAt)).length,
+      reservations: db.bookings.length,
       arrivals: active.filter((b) => dateOnly(b.from) === localDateISO()).length,
       departures: active.filter((b) => dateOnly(b.to) === localDateISO()).length,
       reviews: db.reviews.filter((review) => !review.reply).length,

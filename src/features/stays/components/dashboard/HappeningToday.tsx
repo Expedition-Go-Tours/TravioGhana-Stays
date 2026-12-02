@@ -15,7 +15,7 @@ type Metric = {
 };
 
 const METRICS: Metric[] = [
-  { key: "reservations", label: "Reservations", to: "/stays/bookings", Icon: ListChecks, tone: "brand" },
+  { key: "reservations", label: "Total reservations", to: "/stays/bookings", Icon: ListChecks, tone: "brand" },
   { key: "arrivals", label: "Arrivals", to: "/stays/bookings", Icon: DoorOpen, tone: "success" },
   { key: "departures", label: "Departures", to: "/stays/bookings", Icon: SignOut, tone: "info" },
   { key: "reviews", label: "Reviews", to: "/stays/reviews", Icon: Star, tone: "accent" },

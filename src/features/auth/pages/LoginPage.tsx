@@ -11,13 +11,13 @@ import {
   House,
   CalendarRange,
   BarChart3,
-  Compass,
 } from "@/features/stays/icons";
 import { useSupplierLogin } from "@/features/auth/hooks/useSupplierLogin";
 import { GoogleOAuthProvider, useGoogleOneTapLogin } from "@react-oauth/google";
 import { getLoginErrorMessage, loginWithGoogleOneTap } from "@/features/auth/api";
 import config from "@/config";
 import { useThemeStore } from "@/stores/themeStore";
+import { brandLogoFilter } from "@/lib/brandLogo";
 import supplierLoginImage from "@/assets/supplier_login.jpg";
 import logoSrc from "@/assets/TravioGhana_Logo.svg";
 
@@ -151,18 +151,7 @@ export default function LoginPage() {
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
           <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-black/45" />
-          <div className="relative flex h-full flex-col justify-between p-5 text-white">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-950/40">
-                <Compass size={15} className="text-white" />
-              </div>
-              <span
-                className="text-sm font-bold tracking-tight"
-                style={{ fontFamily: "'DM Sans', system-ui, sans-serif", letterSpacing: "-0.02em" }}
-              >
-                TravioGhana
-              </span>
-            </div>
+          <div className="relative flex h-full flex-col justify-end p-5 text-white">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/65">
                 Supplier platform
@@ -185,14 +174,7 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-black/45" />
 
           <div className="relative z-10 flex flex-col p-6 xl:p-8 text-white flex-1">
-            <motion.div variants={fadeUp} className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-linear-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-950/40">
-                <Compass size={15} className="text-white" />
-              </div>
-              <span className="text-sm font-bold tracking-tight" style={{ fontFamily: "'DM Sans', system-ui, sans-serif", letterSpacing: "-0.02em" }}>TravioGhana</span>
-            </motion.div>
-
-            <motion.div variants={fadeUp} className="mt-3">
+            <motion.div variants={fadeUp}>
               <h1 className="text-xl xl:text-2xl font-bold leading-snug mb-2 text-white drop-shadow-sm">
                 Stays Supplier Dashboard
               </h1>
@@ -235,9 +217,7 @@ export default function LoginPage() {
                 width={2076}
                 height={450}
                 className="h-auto w-[176px] sm:w-[196px]"
-                style={{
-                  filter: resolvedTheme === "dark" ? "brightness(0) invert(1)" : undefined,
-                }}
+                style={{ filter: brandLogoFilter(resolvedTheme) }}
               />
             </div>
 
